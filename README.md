@@ -19,7 +19,7 @@ el reporte del turno listo para el jefe de planta.
 | Caseta: visitantes, placas, gafetes y control de llaves | ✅ |
 | Botón SOS con cuenta regresiva de 10 s y ubicación | ✅ |
 | Reporte de turno en PDF con evidencia | ✅ |
-| Panel del supervisor con mapa de la planta y cumplimiento por guardia | ✅ |
+| Panel del supervisor con mapa del sitio y cumplimiento por guardia | ✅ |
 
 ## Capturas
 
@@ -110,7 +110,11 @@ teléfono) el administrador puede:
 En **Puntos de la ronda** se define qué revisa el guardia y en qué orden. Los 15
 puntos del formato ya vienen con su nombre bilingüe (español / chino) y su área
 bilingüe, igual que el documento, así que el chino se ve en la app y en el
-reporte, no solo en los encabezados del PDF:
+reporte, no solo en los encabezados del PDF. El plano del sitio usa las mismas
+5 áreas: el perímetro por fuera de la nave y, adentro, oficinas generales,
+laboratorio, comedor y planta, con cada punto en su lugar y numerado.
+
+Desde ahí se puede:
 
 - agregar un punto con código (`CP-16`), nombre, zona, método (QR, NFC o GPS),
   riesgo, radio GPS, checklist y coordenadas opcionales;
@@ -219,7 +223,7 @@ src/
   lib/seed.ts           Catálogo de respaldo (15 puntos del formato)
   lib/admin.ts          Altas y bajas de usuarios (función admin-usuarios)
   app/admin/usuarios.tsx  Pantalla de usuarios del administrador
-  components/PlantMap.tsx  Plano SVG con puntos y estados
+  components/PlantMap.tsx  Plano SVG: perímetro por fuera y las 4 áreas de la nave
 supabase/schema.sql
 supabase/usuarios.sql
 ```
