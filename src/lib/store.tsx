@@ -335,7 +335,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const email = id.includes('@') ? id.toLowerCase() : emailForEmployee(id);
     const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-    if (error || !data.user) return { ok: false, error: 'Credenciales incorrectas' };
+    if (error) {
+      const offline = /fetch|network|timeout|Failed to fetch/i.test(error.message);
+      return {
+        ok: false,
+        error: offline
+          ? 'Sin conexión con el servidor. Revisa tu red e intenta de nuevo.'
+          : 'Credenciales incorrectas',
+      };
+    }
+    if (!data.user) return { ok: false, error: 'Credenciales incorrectas' };
 
     const profile = await fetchProfile(data.user.id);
     if (!profile) {
