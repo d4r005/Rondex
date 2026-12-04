@@ -205,7 +205,7 @@ alter table visits           enable row level security;
 alter table key_loans        enable row level security;
 alter table sos_events       enable row level security;
 
-create or replace function current_role() returns text
+create or replace function rondex_role() returns text
 language sql stable as $$
   select coalesce((select role from profiles where id = auth.uid()), 'guardia');
 $$;
@@ -236,7 +236,7 @@ end $$;
 
 drop policy if exists update_incidents on incidents;
 create policy update_incidents on incidents for update to authenticated
-  using (current_role() in ('supervisor','admin')) with check (true);
+  using (rondex_role() in ('supervisor','admin')) with check (true);
 
 drop policy if exists read_profiles on profiles;
 create policy read_profiles on profiles for select to authenticated using (true);
