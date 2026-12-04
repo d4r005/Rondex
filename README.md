@@ -112,12 +112,22 @@ puntos del formato ya vienen con su nombre bilingüe (español / chino) y su ár
 bilingüe, igual que el documento, así que el chino se ve en la app y en el
 reporte, no solo en los encabezados del PDF.
 
-El plano del sitio es la imagen real de la planta (`src/lib/plano.ts`, servida
-desde el almacenamiento público): se dibuja como fondo y encima van los puntos,
-numerados en el orden de la ruta y con el color del estado. La posición de cada
-punto se guarda en `map_x` / `map_y` (0-100 sobre la imagen), así que se puede
-mover sin tocar el código: al editar un punto, **toca el plano** y el punto se
-queda donde tocaste.
+El plano del sitio son dos dibujos reales de la planta, empaquetados en `assets/`
+(se ven igual sin señal) y descritos en `src/lib/plano.ts`:
+
+- **Planta completa** (`plano-general.png`): perímetro, nave, andenes y
+  estacionamiento. Es donde viven los 15 puntos de la ruta.
+- **Acercamiento** (`plano-detalle-areas.png`): oficinas, laboratorio y comedor,
+  las tres áreas interiores donde están 7 de los 15 puntos. Como es otro dibujo y
+  no un recorte del general, cada uno de esos 7 puntos lleva su posición propia en
+  `DETALLE_POS` (0-100 sobre esa imagen), no la del plano general.
+
+El mapa se dibuja como fondo y encima van los puntos, numerados en el orden de la
+ruta y con el color del estado. En el panel y en la ronda el chip **Acercamiento**
+cambia de un dibujo al otro. La posición de cada punto en el plano general se
+guarda en `map_x` / `map_y` (0-100 sobre la imagen), así que se puede mover sin
+tocar el código: al editar un punto, **toca el plano** y el punto se queda donde
+tocaste.
 
 Desde ahí se puede:
 
@@ -227,9 +237,9 @@ src/
   lib/queue.ts          Cola offline
   lib/seed.ts           Catálogo de respaldo (15 puntos del formato)
   lib/admin.ts          Altas y bajas de usuarios (función admin-usuarios)
-  lib/plano.ts          URL y proporción del plano real de la planta
+  lib/plano.ts          Planos (general y acercamiento) y posición de los puntos en cada uno
   app/admin/usuarios.tsx  Pantalla de usuarios del administrador
-  components/PlantMap.tsx  Plano real de la planta con los puntos encima
+  components/PlantMap.tsx  Plano de la planta con los puntos encima (general o acercamiento)
 supabase/schema.sql
 supabase/usuarios.sql
 ```

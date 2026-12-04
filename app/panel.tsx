@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, Chip, Divider, Empty, Header, IconBtn, Screen, SectionTitle, StatTile } from '../src/components/ui';
-import { PlantMap } from '../src/components/PlantMap';
+import { PlantMap, Vista, VistaSwitch } from '../src/components/PlantMap';
 import { useApp } from '../src/lib/store';
 import { useBreakpoint } from '../src/lib/layout';
 import { ago, pct, time } from '../src/lib/format';
@@ -22,6 +22,7 @@ export default function Panel() {
   const { state, checkpoints, session, staff, refresh } = useApp();
   const { wide } = useBreakpoint();
   const [updatedAt, setUpdatedAt] = useState<string>(new Date().toISOString());
+  const [vista, setVista] = useState<Vista>('general');
   const round = state.round;
   const now = Date.now();
 
@@ -92,11 +93,29 @@ export default function Panel() {
         Mapa de la ronda
       </SectionTitle>
       <Card style={{ padding: wide ? 14 : 10 }}>
-        <PlantMap checkpoints={checkpoints} statusOf={statusOf} height={wide ? 330 : 188} />
-        <View style={{ flexDirection: 'row', gap: 14, paddingHorizontal: 6, paddingTop: 6 }}>
-          <Legend color={C.success} label="Verificado" />
-          <Legend color="#4A5E7E" label="Pendiente" />
+        <PlantMap
+          checkpoints={checkpoints}
+          statusOf={statusOf}
+          vista={vista}
+          height={vista === 'detalle' ? (wide ? 520 : 400) : wide ? 330 : 188}
+        />
+        <View
+          style={{
+            flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+            gap: 10, paddingHorizontal: 6, paddingTop: 8, flexWrap: 'wrap',
+          }}
+        >
+          <View style={{ flexDirection: 'row', gap: 14 }}>
+            <Legend color={C.success} label="Verificado" />
+            <Legend color="#4A5E7E" label="Pendiente" />
+          </View>
+          <VistaSwitch vista={vista} onChange={setVista} />
         </View>
+        {vista === 'detalle' ? (
+          <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '600', paddingHorizontal: 6, paddingTop: 6 }}>
+            Acercamiento a oficinas, laboratorio y comedor: los 7 puntos de esas áreas, en su lugar del dibujo.
+          </Text>
+        ) : null}
       </Card>
     </>
   );

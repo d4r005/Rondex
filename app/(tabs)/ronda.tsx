@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Btn, Card, Chip, Divider, Header, Screen, SectionTitle } from '../../src/components/ui';
-import { PlantMap } from '../../src/components/PlantMap';
+import { PlantMap, Vista, VistaSwitch } from '../../src/components/PlantMap';
 import { useApp } from '../../src/lib/store';
 import { pct, time } from '../../src/lib/format';
 import { C, R, S, T } from '../../src/theme';
@@ -11,6 +11,7 @@ import { C, R, S, T } from '../../src/theme';
 export default function Ronda() {
   const router = useRouter();
   const { state, checkpoints, pending } = useApp();
+  const [vista, setVista] = useState<Vista>('general');
   const round = state.round;
   const scanOf = (id: string) => round.scans.find((s) => s.checkpointId === id);
   const done = round.scans.length;
@@ -43,11 +44,24 @@ export default function Ronda() {
       ) : null}
 
       <Card style={{ padding: 10 }}>
-        <PlantMap checkpoints={checkpoints} statusOf={statusOf} height={196} />
-        <View style={{ flexDirection: 'row', gap: 14, paddingHorizontal: 6, paddingTop: 4 }}>
-          <Legend color={C.success} label="Verificado" />
-          <Legend color="#4A5E7E" label="Pendiente" />
-          <Legend color={C.danger} label="Fuera de ventana" />
+        <PlantMap
+          checkpoints={checkpoints}
+          statusOf={statusOf}
+          vista={vista}
+          height={vista === 'detalle' ? 400 : 196}
+        />
+        <View
+          style={{
+            flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+            gap: 10, paddingHorizontal: 6, paddingTop: 6, flexWrap: 'wrap',
+          }}
+        >
+          <View style={{ flexDirection: 'row', gap: 14 }}>
+            <Legend color={C.success} label="Verificado" />
+            <Legend color="#4A5E7E" label="Pendiente" />
+            <Legend color={C.danger} label="Fuera de ventana" />
+          </View>
+          <VistaSwitch vista={vista} onChange={setVista} />
         </View>
       </Card>
 

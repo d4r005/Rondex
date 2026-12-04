@@ -4,8 +4,9 @@ import Svg, {
   Circle, ClipPath, Defs, G, Image as SvgImage, Rect, Text as SvgText,
 } from 'react-native-svg';
 import { Checkpoint } from '../lib/types';
-import { PLANO_ASPECT, PLANO_URL } from '../lib/plano';
+import { DETALLE_POS, PLANO_DETALLE, PLANO_GENERAL, Plano } from '../lib/plano';
 import { C } from '../theme';
+import { Chip } from './ui';
 
 type Status = 'ok' | 'pending' | 'late' | 'issue';
 
@@ -16,95 +17,122 @@ const STATUS_COLOR: Record<Status, string> = {
   issue: C.warn,
 };
 
+/** Qué dibujo se está viendo: la planta completa o el acercamiento. */
+export type Vista = 'general' | 'detalle';
+
 const VBW = 100;
-const VBH = 100 / PLANO_ASPECT;
 
 /**
  * Plano real de la planta con los puntos de la ronda encima.
  *
- * Cada punto se dibuja en `checkpoints.map_x/map_y` (0-100 sobre la imagen), así
- * que mover el punto en el administrador lo mueve aquí. Si se pasa `onPick`, el
+ * Cada punto se dibuja en `checkpoints.x/y` (0-100 sobre la imagen), así que
+ * mover el punto en el administrador lo mueve aquí. Si se pasa `onPick`, el
  * plano se puede tocar y devuelve la coordenada tocada: es lo que usa el editor
  * para ubicar un punto.
+ *
+ * Con `vista="detalle"` se dibuja el acercamiento de oficinas, laboratorio y
+ * comedor y solo se ven los puntos de esas áreas, en la posición que tienen en
+ * ese dibujo (`DETALLE_POS`). Ahí no se puede tocar para ubicar: el
+ * acercamiento es de consulta.
  */
 export function PlantMap({
-  checkpoints, statusOf, height = 210, selected, onPick,
+  checkpoints, statusOf, height = 210, selected, onPick, vista = 'general',
 }: {
   checkpoints: Checkpoint[];
   statusOf: (id: string) => Status;
   height?: number;
   selected?: string;
   onPick?: (x: number, y: number) => void;
+  vista?: Vista;
 }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
 
+  const plano: Plano = vista === 'detalle' ? PLANO_DETALLE : PLANO_GENERAL;
+  const vbw = VBW;
+  const vbh = VBW / plano.aspect;
+
+  /** El número es el orden del punto en la ruta, no el de la lista filtrada. */
+  const ruta = new Map(checkpoints.map((cp, i) => [cp.id, i + 1]));
+
+  const puntos = checkpoints
+    .map((cp) => {
+      const pos = vista === 'detalle' ? DETALLE_POS[cp.code] : { x: cp.x, y: cp.y };
+      return pos ? { cp, pos } : null;
+    })
+    .filter((p): p is { cp: Checkpoint; pos: { x: number; y: number } } => p !== null);
+
+  const pick = vista === 'detalle' ? undefined : onPick;
+
   const handlePick = (e: GestureResponderEvent) => {
-    if (!onPick || !box.w || !box.h) return;
+    if (!pick || !box.w || !box.h) return;
     const { locationX, locationY } = e.nativeEvent;
     if (typeof locationX !== 'number' || typeof locationY !== 'number') return;
 
     // El SVG se centra en la tarjeta (preserveAspectRatio "meet"): hay que
     // descontar el margen antes de convertir a coordenadas del plano.
-    const scale = Math.min(box.w / VBW, box.h / VBH);
-    const offX = (box.w - VBW * scale) / 2;
-    const offY = (box.h - VBH * scale) / 2;
+    const scale = Math.min(box.w / vbw, box.h / vbh);
+    const offX = (box.w - vbw * scale) / 2;
+    const offY = (box.h - vbh * scale) / 2;
     const x = (locationX - offX) / scale;
     const y = (locationY - offY) / scale;
-    if (x < 0 || y < 0 || x > VBW || y > VBH) return;
+    if (x < 0 || y < 0 || x > vbw || y > vbh) return;
 
-    onPick(Math.round((x / VBW) * 1000) / 10, Math.round((y / VBH) * 1000) / 10);
+    pick(Math.round((x / vbw) * 1000) / 10, Math.round((y / vbh) * 1000) / 10);
   };
+
+  const clip = vista === 'detalle' ? 'plano-detalle' : 'plano-general';
 
   return (
     <View
       style={{ height, width: '100%' }}
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
-      <Pressable onPress={handlePick} disabled={!onPick} style={{ flex: 1 }}>
-        <Svg viewBox={`0 0 ${VBW} ${VBH}`} width="100%" height="100%">
+      <Pressable onPress={handlePick} disabled={!pick} style={{ flex: 1 }}>
+        <Svg viewBox={`0 0 ${vbw} ${vbh}`} width="100%" height="100%">
           <Defs>
-            <ClipPath id="plano">
-              <Rect x={0} y={0} width={VBW} height={VBH} rx={2} />
+            <ClipPath id={clip}>
+              <Rect x={0} y={0} width={vbw} height={vbh} rx={2} />
             </ClipPath>
           </Defs>
 
-          <G clipPath="url(#plano)">
+          <G clipPath={`url(#${clip})`}>
+            <Rect x={0} y={0} width={vbw} height={vbh} fill="#050B18" />
             <SvgImage
-              href={{ uri: PLANO_URL }}
+              href={plano.src}
               x={0}
               y={0}
-              width={VBW}
-              height={VBH}
+              width={vbw}
+              height={vbh}
               preserveAspectRatio="xMidYMid meet"
             />
           </G>
 
-          {checkpoints.map((cp, i) => {
+          {puntos.map(({ cp, pos }) => {
             const st = statusOf(cp.id);
             const color = STATUS_COLOR[st];
             const isSel = selected === cp.id;
-            const cx = cp.x;
-            const cy = (cp.y / 100) * VBH;
+            const cx = pos.x;
+            const cy = (pos.y / 100) * vbh;
             const labelRight = cx <= 88;
-            const num = String(i + 1).padStart(2, '0');
+            const num = String(ruta.get(cp.id) ?? 0).padStart(2, '0');
 
             return (
               <G key={cp.id}>
                 {isSel ? (
                   <Circle cx={cx} cy={cy} r={6.2} fill="none" stroke={color} strokeWidth={0.6} strokeDasharray="1.4 1.2" />
                 ) : null}
-                {/* disco blanco: el plano es claro y las líneas se comen el punto */}
-                <Circle cx={cx} cy={cy} r={3.2} fill="#FFFFFF" opacity={0.92} />
-                <Circle cx={cx} cy={cy} r={2.6} fill={`${color}44`} stroke={color} strokeWidth={0.6} />
+                {/* disco oscuro: el plano es de fondo negro y las líneas se comen el punto */}
+                <Circle cx={cx} cy={cy} r={3.2} fill="#050B18" opacity={0.9} />
+                <Circle cx={cx} cy={cy} r={2.6} fill={`${color}55`} stroke={color} strokeWidth={0.6} />
                 <Circle cx={cx} cy={cy} r={1.1} fill={color} />
 
-                {/* número con halo blanco para que se lea sobre el plano */}
+                {/* número con halo para que se lea sobre el plano */}
                 <SvgText
                   x={labelRight ? cx + 3.6 : cx - 3.6}
                   y={cy + 1}
-                  fill="#FFFFFF"
-                  stroke="#FFFFFF"
-                  strokeWidth={1.2}
+                  fill="#050B18"
+                  stroke="#050B18"
+                  strokeWidth={1.4}
                   fontSize={2.8}
                   fontWeight="700"
                   textAnchor={labelRight ? 'start' : 'end'}
@@ -114,7 +142,7 @@ export function PlantMap({
                 <SvgText
                   x={labelRight ? cx + 3.6 : cx - 3.6}
                   y={cy + 1}
-                  fill="#101828"
+                  fill="#EAF2FF"
                   fontSize={2.8}
                   fontWeight="700"
                   textAnchor={labelRight ? 'start' : 'end'}
@@ -126,6 +154,33 @@ export function PlantMap({
           })}
         </Svg>
       </Pressable>
+    </View>
+  );
+}
+
+/** Elige entre la planta completa y el acercamiento a las áreas interiores. */
+export function VistaSwitch({
+  vista, onChange,
+}: {
+  vista: Vista;
+  onChange: (v: Vista) => void;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 7 }}>
+      <Chip
+        label="Planta"
+        icon="map-outline"
+        onPress={() => onChange('general')}
+        selected={vista === 'general'}
+        tone={vista === 'general' ? 'primary' : 'neutral'}
+      />
+      <Chip
+        label="Acercamiento"
+        icon="scan-outline"
+        onPress={() => onChange('detalle')}
+        selected={vista === 'detalle'}
+        tone={vista === 'detalle' ? 'primary' : 'neutral'}
+      />
     </View>
   );
 }
