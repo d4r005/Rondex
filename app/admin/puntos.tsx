@@ -3,11 +3,12 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Btn, Card, Chip, Divider, Empty, Field, Header, Screen, SectionTitle } from '../../src/components/ui';
+import { PlantMap } from '../../src/components/PlantMap';
 import { useApp } from '../../src/lib/store';
 import {
   AdminCheckpoint, createCheckpoint, deleteCheckpoint, listCheckpointsAdmin, moveCheckpoint, restoreCheckpoint, updateCheckpoint,
 } from '../../src/lib/checkpoints';
-import { CheckMethod } from '../../src/lib/types';
+import { CheckMethod, Checkpoint } from '../../src/lib/types';
 import { C, R, S, T } from '../../src/theme';
 
 const METHODS: { key: CheckMethod; label: string }[] = [
@@ -54,6 +55,8 @@ export default function Puntos() {
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [photo, setPhoto] = useState(false);
+  const [posX, setPosX] = useState(50);
+  const [posY, setPosY] = useState(50);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -89,6 +92,8 @@ export default function Puntos() {
     setLat('');
     setLng('');
     setPhoto(false);
+    setPosX(50);
+    setPosY(50);
   };
 
   const startEdit = (point: AdminCheckpoint) => {
@@ -104,6 +109,8 @@ export default function Puntos() {
     setLat(typeof point.lat === 'number' ? String(point.lat) : '');
     setLng(typeof point.lng === 'number' ? String(point.lng) : '');
     setPhoto(point.requiresPhoto);
+    setPosX(point.x ?? 50);
+    setPosY(point.y ?? 50);
   };
 
   const save = async () => {
@@ -122,6 +129,8 @@ export default function Puntos() {
       checklist: checklist.split('\n').map((l) => l.trim()).filter(Boolean),
       lat: lat.trim() ? Number(lat) : null,
       lng: lng.trim() ? Number(lng) : null,
+      x: posX,
+      y: posY,
     };
 
     setBusy(true);
@@ -299,6 +308,34 @@ export default function Puntos() {
           </View>
           <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '600' }}>
             Sin latitud y longitud la app no puede comprobar que el guardia estuvo en el punto.
+          </Text>
+
+          <Text style={[T.tiny, { color: C.muted }]}>UBICACIÓN EN EL PLANO</Text>
+          <Card style={{ padding: 8 }}>
+            <PlantMap
+              checkpoints={[{
+                id: 'preview',
+                code: code || 'CP',
+                name: name || 'Nuevo punto',
+                zone,
+                method,
+                risk,
+                requiresPhoto: photo,
+                checklist: [],
+                x: posX,
+                y: posY,
+              } as Checkpoint]}
+              statusOf={() => 'pending'}
+              selected="preview"
+              height={168}
+              onPick={(x, y) => {
+                setPosX(x);
+                setPosY(y);
+              }}
+            />
+          </Card>
+          <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '600' }}>
+            Toca el plano para mover el punto. Queda en x {posX} · y {posY}.
           </Text>
 
           <Btn

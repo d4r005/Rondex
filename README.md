@@ -110,9 +110,14 @@ teléfono) el administrador puede:
 En **Puntos de la ronda** se define qué revisa el guardia y en qué orden. Los 15
 puntos del formato ya vienen con su nombre bilingüe (español / chino) y su área
 bilingüe, igual que el documento, así que el chino se ve en la app y en el
-reporte, no solo en los encabezados del PDF. El plano del sitio usa las mismas
-5 áreas: el perímetro por fuera de la nave y, adentro, oficinas generales,
-laboratorio, comedor y planta, con cada punto en su lugar y numerado.
+reporte, no solo en los encabezados del PDF.
+
+El plano del sitio es la imagen real de la planta (`src/lib/plano.ts`, servida
+desde el almacenamiento público): se dibuja como fondo y encima van los puntos,
+numerados en el orden de la ruta y con el color del estado. La posición de cada
+punto se guarda en `map_x` / `map_y` (0-100 sobre la imagen), así que se puede
+mover sin tocar el código: al editar un punto, **toca el plano** y el punto se
+queda donde tocaste.
 
 Desde ahí se puede:
 
@@ -222,8 +227,9 @@ src/
   lib/queue.ts          Cola offline
   lib/seed.ts           Catálogo de respaldo (15 puntos del formato)
   lib/admin.ts          Altas y bajas de usuarios (función admin-usuarios)
+  lib/plano.ts          URL y proporción del plano real de la planta
   app/admin/usuarios.tsx  Pantalla de usuarios del administrador
-  components/PlantMap.tsx  Plano SVG: perímetro por fuera y las 4 áreas de la nave
+  components/PlantMap.tsx  Plano real de la planta con los puntos encima
 supabase/schema.sql
 supabase/usuarios.sql
 ```

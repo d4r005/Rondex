@@ -36,21 +36,21 @@ with s as (select id from sites where code = 'PL-01')
 insert into checkpoints (id, site_id, code, name, zone, method, risk, requires_photo, checklist, map_x, map_y, order_index)
 select v.id, s.id, v.code, v.name, v.zone, v.method, v.risk, v.photo, v.checklist::jsonb, v.x, v.y, v.idx
 from s, (values
-  ('cp-01','CP-01','Bardas / Malla ciclónica 围墙 / 铁丝网','Perímetro / 周界','gps',3,false,'[{"id":"c1","label":"Sin cortes, huecos ni daños en la malla","critical":true}]',50,8,1),
-  ('cp-02','CP-02','Iluminación Exterior 外部照明','Perímetro / 周界','gps',2,false,'[{"id":"c1","label":"Luminarias encendidas y sin daño"}]',6,20,2),
-  ('cp-03','CP-03','Cuarto de Bomba 水泵房','Perímetro / 周界','nfc',3,true,'[{"id":"c1","label":"Bomba sin fugas, ruidos ni alarmas","critical":true}]',94,20,3),
-  ('cp-04','CP-04','Andenes, gatas y calzas 卸货平台、千斤顶与轮挡','Perímetro / 周界','qr',2,false,'[{"id":"c1","label":"Andenes, gatas y calzas en su sitio y sin daño"}]',6,74,4),
-  ('cp-05','CP-05','Cámaras de CCTV Exterior 室外监控摄像头','Perímetro / 周界','gps',3,false,'[{"id":"c1","label":"Cámaras grabando, enfocadas y sin obstrucción","critical":true}]',94,74,5),
-  ('cp-06','CP-06','Puertas de emergencia 应急门','Perímetro / 周界','qr',3,true,'[{"id":"c1","label":"Cerradas, con herraje completo y sin obstrucción","critical":true}]',50,94,6),
-  ('cp-07','CP-07','Eq. Cómputo 电脑设备','Oficinas Generales / 综合办公室','qr',1,false,'[{"id":"c1","label":"Equipos completos, encendidos y sin daño"}]',23,36,7),
-  ('cp-08','CP-08','Mobiliario 办公家具','Oficinas Generales / 综合办公室','qr',1,false,'[{"id":"c1","label":"Mobiliario completo, limpio y sin daño"}]',37,40,8),
-  ('cp-09','CP-09','Eq. Cómputo 电脑设备','Laboratorio / 实验室','qr',2,false,'[{"id":"c1","label":"Equipos completos, encendidos y sin daño"}]',59,36,9),
-  ('cp-10','CP-10','Mobiliario 办公家具','Laboratorio / 实验室','qr',1,false,'[{"id":"c1","label":"Mobiliario completo, limpio y sin daño"}]',73,40,10),
-  ('cp-11','CP-11','Mesas 餐桌','Comedor / 餐厅','qr',1,false,'[{"id":"c1","label":"Mesas limpias, fijas y sin daño"}]',21,66,11),
-  ('cp-12','CP-12','Refrigeradores 冰箱','Comedor / 餐厅','qr',1,false,'[{"id":"c1","label":"Encendidos, limpios y sin fuga"}]',29,72,12),
-  ('cp-13','CP-13','Sillas 餐椅','Comedor / 餐厅','qr',1,false,'[{"id":"c1","label":"Sillas completas y sin daño"}]',39,68,13),
-  ('cp-14','CP-14','Salidas de Emergencia Cerradas 应急出口保持关闭','Planta / 车间工厂','qr',3,true,'[{"id":"c1","label":"Cerradas y con ruta de evacuación libre","critical":true}]',78,68,14),
-  ('cp-15','CP-15','Cortinas 卷帘门','Planta / 车间工厂','qr',2,false,'[{"id":"c1","label":"Cortinas completas, cerradas y operando"}]',58,66,15)
+  ('cp-01','CP-01','Bardas / Malla ciclónica 围墙 / 铁丝网','Perímetro / 周界','gps',3,false,'[{"id":"c1","label":"Sin cortes, huecos ni daños en la malla","critical":true}]',50,5,1),
+  ('cp-02','CP-02','Iluminación Exterior 外部照明','Perímetro / 周界','gps',2,false,'[{"id":"c1","label":"Luminarias encendidas y sin daño"}]',4,40,2),
+  ('cp-03','CP-03','Cuarto de Bomba 水泵房','Perímetro / 周界','nfc',3,true,'[{"id":"c1","label":"Bomba sin fugas, ruidos ni alarmas","critical":true}]',95,12,3),
+  ('cp-04','CP-04','Andenes, gatas y calzas 卸货平台、千斤顶与轮挡','Perímetro / 周界','qr',2,false,'[{"id":"c1","label":"Andenes, gatas y calzas en su sitio y sin daño"}]',12,92,4),
+  ('cp-05','CP-05','Cámaras de CCTV Exterior 室外监控摄像头','Perímetro / 周界','gps',3,false,'[{"id":"c1","label":"Cámaras grabando, enfocadas y sin obstrucción","critical":true}]',95,60,5),
+  ('cp-06','CP-06','Puertas de emergencia 应急门','Perímetro / 周界','qr',3,true,'[{"id":"c1","label":"Cerradas, con herraje completo y sin obstrucción","critical":true}]',55,95,6),
+  ('cp-07','CP-07','Eq. Cómputo 电脑设备','Oficinas Generales / 综合办公室','qr',1,false,'[{"id":"c1","label":"Equipos completos, encendidos y sin daño"}]',20,26,7),
+  ('cp-08','CP-08','Mobiliario 办公家具','Oficinas Generales / 综合办公室','qr',1,false,'[{"id":"c1","label":"Mobiliario completo, limpio y sin daño"}]',30,34,8),
+  ('cp-09','CP-09','Eq. Cómputo 电脑设备','Laboratorio / 实验室','qr',2,false,'[{"id":"c1","label":"Equipos completos, encendidos y sin daño"}]',44,26,9),
+  ('cp-10','CP-10','Mobiliario 办公家具','Laboratorio / 实验室','qr',1,false,'[{"id":"c1","label":"Mobiliario completo, limpio y sin daño"}]',54,34,10),
+  ('cp-11','CP-11','Mesas 餐桌','Comedor / 餐厅','qr',1,false,'[{"id":"c1","label":"Mesas limpias, fijas y sin daño"}]',20,62,11),
+  ('cp-12','CP-12','Refrigeradores 冰箱','Comedor / 餐厅','qr',1,false,'[{"id":"c1","label":"Encendidos, limpios y sin fuga"}]',30,70,12),
+  ('cp-13','CP-13','Sillas 餐椅','Comedor / 餐厅','qr',1,false,'[{"id":"c1","label":"Sillas completas y sin daño"}]',40,62,13),
+  ('cp-14','CP-14','Salidas de Emergencia Cerradas 应急出口保持关闭','Planta / 车间工厂','qr',3,true,'[{"id":"c1","label":"Cerradas y con ruta de evacuación libre","critical":true}]',66,55,14),
+  ('cp-15','CP-15','Cortinas 卷帘门','Planta / 车间工厂','qr',2,false,'[{"id":"c1","label":"Cortinas completas, cerradas y operando"}]',76,62,15)
 ) as v(id,code,name,zone,method,risk,photo,checklist,x,y,idx)
 on conflict (id) do nothing;
 

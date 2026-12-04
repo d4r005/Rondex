@@ -229,6 +229,9 @@ export async function updateCheckpoint(
       lat: input.lat ?? null,
       lng: input.lng ?? null,
       radius_m: input.radiusM,
+      // Solo se mueve en el plano cuando llega una posición nueva.
+      ...(typeof input.x === 'number' ? { map_x: input.x } : {}),
+      ...(typeof input.y === 'number' ? { map_y: input.y } : {}),
       active: true,
     } as never)
     .eq('id', id);
