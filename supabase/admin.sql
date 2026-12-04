@@ -45,6 +45,38 @@ create policy read_profiles on profiles
 
 
 -- ---------------------------------------------------------------------------
+-- checkpoints.id se quedó sin default: el alta de puntos fallaba con
+-- "null value in column id". Se agrega el default de uuid.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'checkpoints'
+      and column_name = 'id' and data_type = 'uuid' and column_default is null
+  ) then
+    alter table public.checkpoints alter column id set default gen_random_uuid();
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- El administrador mantiene los puntos de la ronda
+-- ---------------------------------------------------------------------------
+-- Las tablas de puntos solo tenían política de lectura: sin esto el alta y la
+-- baja de puntos fallaban con 403 desde la app.
+drop policy if exists admin_manage_checkpoints on checkpoints;
+create policy admin_manage_checkpoints on checkpoints
+  for all to authenticated
+  using (rondex_is_admin())
+  with check (rondex_is_admin());
+
+drop policy if exists admin_manage_route_checkpoints on route_checkpoints;
+create policy admin_manage_route_checkpoints on route_checkpoints
+  for all to authenticated
+  using (rondex_is_admin())
+  with check (rondex_is_admin());
+
+-- ---------------------------------------------------------------------------
 -- La función admin-usuarios trabaja con la llave de servicio
 -- ---------------------------------------------------------------------------
 -- En este proyecto las tablas solo tenían GRANT para `authenticated`; sin esto

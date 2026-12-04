@@ -177,9 +177,14 @@ export function IconBtn({
 /* ---------------------------------- Bits ----------------------------------- */
 
 export function Chip({
-  label, tone = 'neutral', icon,
+  label, tone = 'neutral', icon, onPress, selected,
 }: {
-  label: string; tone?: 'neutral' | 'success' | 'warn' | 'danger' | 'primary'; icon?: keyof typeof Ionicons.glyphMap;
+  label: string;
+  tone?: 'neutral' | 'success' | 'warn' | 'danger' | 'primary';
+  icon?: keyof typeof Ionicons.glyphMap;
+  /** Si se pasa, el chip es un botón (para elegir entre opciones). */
+  onPress?: () => void;
+  selected?: boolean;
 }) {
   const map = {
     neutral: { bg: C.surfaceAlt, fg: C.muted },
@@ -188,11 +193,30 @@ export function Chip({
     danger: { bg: C.dangerSoft, fg: C.danger },
     primary: { bg: C.primaryGlow, fg: C.primary },
   }[tone];
-  return (
-    <View style={[styles.chip, { backgroundColor: map.bg }]}>
+  const body = (
+    <>
       {icon ? <Ionicons name={icon} size={11} color={map.fg} /> : null}
       <Text style={{ color: map.fg, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 }}>{label}</Text>
-    </View>
+    </>
+  );
+
+  if (!onPress) return <View style={[styles.chip, { backgroundColor: map.bg }]}>{body}</View>;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: map.bg,
+          borderWidth: 1,
+          borderColor: selected ? C.primary : 'transparent',
+          opacity: selected === false ? 0.7 : 1,
+        },
+      ]}
+    >
+      {body}
+    </Pressable>
   );
 }
 

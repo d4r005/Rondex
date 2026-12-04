@@ -26,7 +26,7 @@ create table if not exists profiles (
 );
 
 create table if not exists checkpoints (
-  id             text primary key,              -- 'cp-09'
+  id             text primary key,              -- uuid en texto, lo manda la app
   site_id        uuid not null references sites(id) on delete cascade,
   code           text not null,                 -- 'CP-09'
   name           text not null,

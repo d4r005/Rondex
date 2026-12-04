@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Btn, Card, Chip, Field, Header, Screen } from '../src/components/ui';
 import { useApp } from '../src/lib/store';
+import { qrCode } from '../src/components/Qr';
 import { C, R, S, T } from '../src/theme';
 
 export default function Escanear() {
@@ -26,8 +27,9 @@ export default function Escanear() {
   const nextPending = checkpoints.find((c) => !state.round.scans.some((s) => s.checkpointId === c.id)) ?? checkpoints[0];
 
   const go = (value: string) => {
-    const clean = value.trim().toUpperCase();
-    const cp = checkpoints.find((c) => c.code === clean || c.id === clean.toLowerCase());
+    // Acepta el QR de Rondex (RONDEXX:CP-01) y también el código a mano.
+    const clean = qrCode(value);
+    const cp = checkpoints.find((c) => c.code.toUpperCase() === clean || c.id === clean.toLowerCase());
     if (!cp) {
       setError(`El código ${clean || '—'} no pertenece a esta ruta`);
       return;

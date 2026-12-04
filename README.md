@@ -41,6 +41,22 @@ Render de la app corriendo a tamaño de teléfono (build web del mismo código R
 |---|---|---|
 | ![Reporte](docs/capturas/11-reporte.png) | ![Panel](docs/capturas/12-panel.png) | ![Login](docs/capturas/01-login.png) |
 
+## Reporte de turno (PDF)
+
+El reporte sigue el formato de inspección de instalaciones **NAF-GL-EHS-031**:
+matriz de puntos por hora de recorrido con buen/mal estado y observaciones, más
+incidentes, hallazgos, evidencia fotográfica y las firmas de vigilancia y del
+coordinador de EHS.
+
+- En la computadora el botón **Imprimir o guardar en PDF** abre el diálogo de
+  impresión con el reporte ya formado (de ahí se imprime o se elige *Guardar como
+  PDF*). El documento se arma en un iframe aparte: antes se imprimía la pantalla
+  de la app, no el reporte.
+- En el teléfono el mismo botón genera el PDF y abre el menú para compartirlo o
+  guardarlo.
+- Una celda vacía significa que el punto no se verificó en ese recorrido; no se
+  rellena nada.
+
 ## Stack
 
 - Expo SDK 58 / React Native 0.88 / TypeScript
@@ -85,6 +101,30 @@ teléfono) el administrador puede:
 - desactivar y reactivar el acceso;
 - eliminar. Si la persona ya tiene rondas, escaneos o incidentes, la baja es una
   desactivación: borrar el usuario rompería el historial y los reportes.
+
+### Puntos de la ronda (administrador)
+
+En **Puntos de la ronda** se define qué revisa el guardia y en qué orden:
+
+- agregar un punto con código (`CP-13`), nombre, zona, método (QR, NFC o GPS),
+  riesgo, radio GPS, checklist y coordenadas opcionales;
+- editar cualquiera de sus datos;
+- subirlo o bajarlo en la ruta con las flechas: ese es el orden en que se recorre;
+- quitarlo. Si ya tiene verificaciones se desactiva en vez de borrarse, y se
+  puede reactivar.
+
+Los cambios se guardan en `checkpoints` y en `route_checkpoints`, así que lo que se
+edita aquí es exactamente lo que aparece en la ronda del guardia. Para agregar los
+puntos de reunión 1, 2 y 3 basta darlos de alta con su nombre y su checklist.
+
+### QRs de los puntos (administrador)
+
+En **QRs de los puntos** se genera una hoja imprimible con un QR por punto. Se
+imprime, se recorta y se pega en el punto físico; el guardia lo escanea con la
+cámara desde *Escanear punto*. El QR lleva el código con prefijo `RONDEXX:`
+(`RONDEXX:CP-01`), de modo que un QR genérico que solo diga `CP-01` no sirve como
+evidencia. Si el punto es NFC o GPS, el QR se puede pegar igual como respaldo
+porque el escáner acepta el código escrito a mano.
 
 Estas acciones las ejecuta la función `admin-usuarios` de Supabase, porque crear
 cuentas en Auth necesita la llave de servicio y esa llave nunca va en la app. Para

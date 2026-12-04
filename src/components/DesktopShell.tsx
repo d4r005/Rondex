@@ -31,7 +31,9 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Incidentes', href: '/incidente/nuevo', icon: 'warning-outline', match: ['/incidente'] },
       { label: 'Reporte de turno', href: '/reporte', icon: 'document-text-outline', match: ['/reporte'] },
-      { label: 'Usuarios del sitio', href: '/admin/usuarios', icon: 'people-circle-outline', match: ['/admin'], adminOnly: true },
+      { label: 'Usuarios del sitio', href: '/admin/usuarios', icon: 'people-circle-outline', match: ['/admin/usuarios'], adminOnly: true },
+      { label: 'Puntos de la ronda', href: '/admin/puntos', icon: 'navigate-circle-outline', match: ['/admin/puntos'], adminOnly: true },
+      { label: 'QRs de los puntos', href: '/admin/qr', icon: 'qr-code-outline', match: ['/admin/qr'], adminOnly: true },
       { label: 'Cuenta y ajustes', href: '/mas', icon: 'settings-outline', match: ['/mas'] },
     ],
   },

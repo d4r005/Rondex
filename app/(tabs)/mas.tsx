@@ -15,7 +15,11 @@ export default function Mas() {
 
   const items: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; href: string }[] = [
     ...(session?.role === 'admin'
-      ? [{ icon: 'people-circle-outline' as const, label: 'Usuarios del sitio', value: `${staff.length} en total`, href: '/admin/usuarios' }]
+      ? [
+        { icon: 'people-circle-outline' as const, label: 'Usuarios del sitio', value: `${staff.length} en total`, href: '/admin/usuarios' },
+        { icon: 'navigate-circle-outline' as const, label: 'Puntos de la ronda', value: `${checkpoints.length} puntos`, href: '/admin/puntos' },
+        { icon: 'qr-code-outline' as const, label: 'QRs de los puntos', value: 'Imprimir', href: '/admin/qr' },
+      ]
       : []),
     { icon: 'warning-outline', label: 'Incidentes', value: `${openIncidents} abiertos`, href: '/incidente/nuevo' },
     { icon: 'construct-outline', label: 'Hallazgos de área', value: `${state.findings.filter((f) => f.status === 'abierto').length} abiertos`, href: '/reporte' },
