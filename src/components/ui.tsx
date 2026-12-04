@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { C, R, S, T } from '../theme';
+import { CONTENT_MAX_WIDTH, useBreakpoint } from '../lib/layout';
 
 export const MARK = require('../../assets/splash-icon.png');
 export const LOGO = require('../../assets/logo-rondex.png');
@@ -19,8 +20,17 @@ export function Screen({
   children: React.ReactNode; scroll?: boolean; padded?: boolean; bottomSpace?: number;
 }) {
   const insets = useSafeAreaInsets();
+  const { wide } = useBreakpoint();
   const body = (
-    <View style={{ paddingHorizontal: padded ? S.lg : 0, paddingBottom: bottomSpace + insets.bottom }}>
+    <View
+      style={{
+        paddingHorizontal: padded ? (wide ? 30 : S.lg) : 0,
+        paddingBottom: bottomSpace + insets.bottom,
+        width: '100%',
+        maxWidth: wide ? CONTENT_MAX_WIDTH : undefined,
+        alignSelf: 'center',
+      }}
+    >
       {children}
     </View>
   );
@@ -28,13 +38,13 @@ export function Screen({
     <View style={styles.screen}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={{ paddingTop: insets.top + 6 }}
+          contentContainerStyle={{ paddingTop: insets.top + (wide ? 26 : 6) }}
           showsVerticalScrollIndicator={false}
         >
           {body}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1, paddingTop: insets.top + 6 }}>{body}</View>
+        <View style={{ flex: 1, paddingTop: insets.top + (wide ? 26 : 6) }}>{body}</View>
       )}
     </View>
   );

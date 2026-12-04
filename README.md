@@ -137,6 +137,47 @@ src/
 supabase/schema.sql
 ```
 
+## Sitio de PC (web)
+
+El mismo código corre en el navegador y se publica en **https://rondex-8ud.pages.dev**.
+
+En ventana ancha (≥ 1024 px) la app cambia de armazón: la navegación pasa a una
+barra lateral fija, el contenido se centra a 1180 px, el panel del supervisor se
+arma en dos columnas y el login se abre en dos paneles. En teléfono o ventana
+angosta se queda el diseño móvil con pestañas abajo, así que un solo despliegue
+sirve para PC y para celular.
+
+```bash
+npm run export          # genera dist/ (SPA con index.html único)
+```
+
+`public/_redirects` viaja al build y le dice a Cloudflare Pages que devuelva
+`index.html` en cualquier ruta (`/* /index.html 200`), necesario porque el sitio
+es una SPA con rutas como `/panel` o `/ronda`.
+
+### Cloudflare Pages
+
+| Ajuste | Valor |
+|---|---|
+| Repositorio | `d4r005/Rondex` · rama `main` |
+| Build command | `npm run export` |
+| Output directory | `dist` |
+| Variable (opcional) | `NODE_VERSION=22` |
+
+Cada push a `main` republica el sitio. Para probar el build en local:
+
+```bash
+npm run export && npx serve dist
+```
+
+### Supabase del sitio de PC
+
+Proyecto `ucncwndczujthcooamxl` (`https://ucncwndczujthcooamxl.supabase.co`).
+La llave `sb_publishable_…` va en el cliente; el esquema de `supabase/schema.sql`
+todavía debe ejecutarse en el SQL Editor para que las tablas existan. Mientras no
+haya tablas ni usuarios, la app abre en **modo local** con los datos de la planta
+y la cola de sincronización pendiente.
+
 ## Antifraude
 
 - La hora que cuenta es la del servidor (`scans.server_time`), no la del teléfono.

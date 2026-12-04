@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Card, Chip, Divider, Header, IconBtn, Screen, SectionTitle, StatTile } from '../src/components/ui';
 import { PlantMap } from '../src/components/PlantMap';
 import { useApp } from '../src/lib/store';
+import { useBreakpoint } from '../src/lib/layout';
 import { ago, pct, time } from '../src/lib/format';
 import { C, R, S, T } from '../src/theme';
 
@@ -18,35 +19,31 @@ const GUARDS_TURNO = [
 export default function Panel() {
   const router = useRouter();
   const { state, checkpoints, session } = useApp();
+  const { wide } = useBreakpoint();
   const round = state.round;
   const statusOf = (id: string) => (round.scans.some((s) => s.checkpointId === id) ? 'ok' as const : 'pending' as const);
   const openIncidents = state.incidents.filter((i) => i.status !== 'cerrado');
 
-  return (
-    <Screen>
-      <Header
-        kicker={session?.role === 'admin' ? 'Administrador' : 'Vista supervisor'}
-        title="Panel de la planta"
-        subtitle="Cumplimiento y rondas en vivo"
-        right={
-          <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
-            <Chip label="EN VIVO" tone="success" icon="radio-button-on" />
-            <IconBtn icon="grid-outline" onPress={() => router.push('/(tabs)')} />
-          </View>
-        }
-      />
+  const stats = (
+    <View style={{ flexDirection: 'row', gap: wide ? 12 : 9 }}>
+      <StatTile value="96%" label="Cumplimiento" tone="success" icon="checkmark-done" />
+      <StatTile value="3/6" label="Rondas hoy" tone="primary" icon="repeat" />
+      <StatTile value={String(openIncidents.length)} label="Abiertos" tone="warn" icon="warning" />
+      {wide ? <StatTile value="4" label="Guardias" tone="neutral" icon="people" /> : null}
+    </View>
+  );
 
-      <View style={{ flexDirection: 'row', gap: 9 }}>
-        <StatTile value="96%" label="Cumplimiento" tone="success" icon="checkmark-done" />
-        <StatTile value="3/6" label="Rondas hoy" tone="primary" icon="repeat" />
-        <StatTile value={String(openIncidents.length)} label="Abiertos" tone="warn" icon="warning" />
-      </View>
-
+  const map = (
+    <>
       <SectionTitle action={<Text style={[T.tiny, { color: C.primary }]}>RUTA 3</Text>}>Mapa de la ronda</SectionTitle>
-      <Card style={{ padding: 10 }}>
-        <PlantMap checkpoints={checkpoints} statusOf={statusOf} height={188} selected="cp-09" />
+      <Card style={{ padding: wide ? 14 : 10 }}>
+        <PlantMap checkpoints={checkpoints} statusOf={statusOf} height={wide ? 330 : 188} selected="cp-09" />
       </Card>
+    </>
+  );
 
+  const guards = (
+    <>
       <SectionTitle>Guardias en turno</SectionTitle>
       <Card style={{ paddingVertical: 2 }}>
         {GUARDS_TURNO.map((g, i) => {
@@ -89,7 +86,11 @@ export default function Panel() {
           );
         })}
       </Card>
+    </>
+  );
 
+  const incidents = (
+    <>
       <SectionTitle action={<Text style={[T.tiny, { color: C.primary }]}>VER TODOS</Text>}>Incidentes recientes</SectionTitle>
       <View style={{ gap: 9 }}>
         {state.incidents.map((inc) => (
@@ -122,16 +123,60 @@ export default function Panel() {
           </Card>
         ))}
       </View>
+    </>
+  );
 
-      <Card style={{ marginTop: S.lg, paddingVertical: 11 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <Ionicons name="time-outline" size={14} color={C.mutedSoft} />
-          <Text style={{ color: C.muted, fontSize: 11, fontWeight: '600', flex: 1 }}>
-            Última actualización {time(new Date().toISOString())}
-          </Text>
-          <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '700' }}>auto 30 s</Text>
+  return (
+    <Screen>
+      <Header
+        kicker={session?.role === 'admin' ? 'Administrador' : 'Vista supervisor'}
+        title="Panel de la planta"
+        subtitle="Cumplimiento y rondas en vivo"
+        right={
+          <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+            <Chip label="EN VIVO" tone="success" icon="radio-button-on" />
+            <IconBtn icon="grid-outline" onPress={() => router.push('/(tabs)')} />
+          </View>
+        }
+      />
+
+      {wide ? (
+        <View style={{ flexDirection: 'row', gap: 18, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1.7, minWidth: 0 }}>
+            {stats}
+            {map}
+            {guards}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {incidents}
+            <Card style={{ marginTop: S.lg, paddingVertical: 11 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <Ionicons name="time-outline" size={14} color={C.mutedSoft} />
+                <Text style={{ color: C.muted, fontSize: 11, fontWeight: '600', flex: 1 }}>
+                  Actualizado {time(new Date().toISOString())}
+                </Text>
+                <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '700' }}>auto 30 s</Text>
+              </View>
+            </Card>
+          </View>
         </View>
-      </Card>
+      ) : (
+        <>
+          {stats}
+          {map}
+          {guards}
+          {incidents}
+          <Card style={{ marginTop: S.lg, paddingVertical: 11 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+              <Ionicons name="time-outline" size={14} color={C.mutedSoft} />
+              <Text style={{ color: C.muted, fontSize: 11, fontWeight: '600', flex: 1 }}>
+                Última actualización {time(new Date().toISOString())}
+              </Text>
+              <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '700' }}>auto 30 s</Text>
+            </View>
+          </Card>
+        </>
+      )}
     </Screen>
   );
 }
