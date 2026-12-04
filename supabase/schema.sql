@@ -274,8 +274,12 @@ on conflict (id) do nothing;
 
 -- Rondas del día (6 ventanas de 2 h, arranca 00:00)
 insert into routes (site_id, name, window_start, window_end, frequency_min, random_offset)
-select id, 'Ronda general', '00:00', '23:59', 120, true from sites where code = 'PL-01'
-on conflict do nothing;
+select s.id, 'Ronda general', '00:00', '23:59', 120, true
+from sites s
+where s.code = 'PL-01'
+  and not exists (
+    select 1 from routes r where r.site_id = s.id and r.name = 'Ronda general'
+  );
 
 insert into route_checkpoints (route_id, checkpoint_id, order_index)
 select r.id, c.id, c.order_index from routes r join checkpoints c on c.site_id = r.site_id
