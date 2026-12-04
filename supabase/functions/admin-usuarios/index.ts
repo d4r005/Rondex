@@ -122,7 +122,7 @@ Deno.serve(async (req: Request) => {
     if (!/^\d{3,10}$/.test(employeeNo)) {
       return json({ error: 'El número de empleado debe tener entre 3 y 10 dígitos' }, 400);
     }
-    if (pin.length < 4) return json({ error: 'El PIN debe tener al menos 4 caracteres' }, 400);
+    if (pin.length < 6) return json({ error: 'El PIN debe tener al menos 6 caracteres' }, 400);
 
     const email = emailFor(employeeNo);
     const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === 'reset-pin') {
     const pin = String(body.pin ?? '').trim();
-    if (pin.length < 4) return json({ error: 'El PIN debe tener al menos 4 caracteres' }, 400);
+    if (pin.length < 6) return json({ error: 'El PIN debe tener al menos 6 caracteres' }, 400);
     const { error } = await admin.auth.admin.updateUserById(userId, { password: pin });
     if (error) return json({ error: error.message }, 400);
     return json({ ok: true });

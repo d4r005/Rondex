@@ -161,7 +161,7 @@ export default function Usuarios() {
           label="PIN inicial"
           value={pin}
           onChangeText={setPin}
-          placeholder="mínimo 4 caracteres"
+          placeholder="mínimo 6 caracteres"
           secure
           icon="key-outline"
         />
@@ -193,10 +193,11 @@ export default function Usuarios() {
           icon="person-add-outline"
           onPress={add}
           loading={busy}
-          disabled={!fullName.trim() || !employeeNo.trim() || pin.trim().length < 4}
+          disabled={!fullName.trim() || !employeeNo.trim() || pin.trim().length < 6}
         />
         <Text style={{ color: C.mutedSoft, fontSize: 10, fontWeight: '600' }}>
-          El correo interno se arma solo: empleado.&lt;número&gt;@naf.mx. El guardia entra con su número y ese PIN.
+          El correo interno se arma solo: empleado.&lt;número&gt;@naf.mx. El guardia entra con su número y ese PIN
+          (6 caracteres como mínimo, que es lo que pide Supabase Auth).
         </Text>
       </Card>
 
@@ -276,7 +277,7 @@ export default function Usuarios() {
 
                       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
                         <View style={{ flex: 1 }}>
-                          <Field label="Nuevo PIN" value={newPin} onChangeText={setNewPin} secure placeholder="mínimo 4 caracteres" />
+                          <Field label="Nuevo PIN" value={newPin} onChangeText={setNewPin} secure placeholder="mínimo 6 caracteres" />
                         </View>
                         <Btn
                           label="Guardar"
@@ -284,7 +285,7 @@ export default function Usuarios() {
                           variant="subtle"
                           small
                           full={false}
-                          disabled={newPin.trim().length < 4}
+                          disabled={newPin.trim().length < 6}
                           onPress={async () => {
                             const done = await run(
                               () => resetStaffPin(person.id, newPin.trim()),

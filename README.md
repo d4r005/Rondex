@@ -79,7 +79,8 @@ turno.
 En **Usuarios del sitio** (menú lateral en PC, o *Más → Usuarios del sitio* en el
 teléfono) el administrador puede:
 
-- dar de alta a una persona con nombre, número de empleado, PIN y rol;
+- dar de alta a una persona con nombre, número de empleado, PIN (mínimo 6 caracteres,
+  lo que exige Supabase Auth) y rol;
 - reiniciar el PIN de cualquiera;
 - desactivar y reactivar el acceso;
 - eliminar. Si la persona ya tiene rondas, escaneos o incidentes, la baja es una
@@ -248,4 +249,7 @@ otro equipo: subirla a Storage sigue pendiente.
 - Coordenadas (`checkpoints.lat/lng`) y `radius_m` de los 12 puntos: sin ellas la app
   no puede comprobar que el guardia estuvo en sitio; hoy la columna GPS dice
   "sin coordenadas".
-- Desplegar la función `admin-usuarios` (ver *Usuarios del sitio*).
+- `routes.random_offset` está en la base pero la app todavía no lo usa: las ventanas de
+  ronda son fijas cada `frequency_min` minutos.
+- La función `admin-usuarios` ya está desplegada en el proyecto; si se cambia el
+  código hay que volver a desplegarla.

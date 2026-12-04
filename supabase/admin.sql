@@ -43,6 +43,19 @@ drop policy if exists read_profiles on profiles;
 create policy read_profiles on profiles
   for select to authenticated using (true);
 
+
+-- ---------------------------------------------------------------------------
+-- La función admin-usuarios trabaja con la llave de servicio
+-- ---------------------------------------------------------------------------
+-- En este proyecto las tablas solo tenían GRANT para `authenticated`; sin esto
+-- la función recibe "permission denied for table profiles". service_role ya
+-- ignora RLS, solo le faltaban los privilegios de tabla.
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+
 -- ---------------------------------------------------------------------------
 -- Comprobación: lista el personal con su rol y si está activo
 -- ---------------------------------------------------------------------------
