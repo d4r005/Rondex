@@ -194,10 +194,10 @@ npm run export && npx serve dist
 ### Supabase del sitio de PC
 
 Proyecto `ucncwndczujthcooamxl` (`https://ucncwndczujthcooamxl.supabase.co`).
-La llave `sb_publishable_…` va en el cliente. El esquema (`supabase/schema.sql`:
-tablas, RLS y seed de los 12 puntos) ya está ejecutado; falta correr
-`supabase/usuarios.sql` para dar de alta a Laura y a los guardias en Auth. Con eso,
-el sitio de PC lee el catálogo real y escribe la operación contra Supabase.
+La llave `sb_publishable_…` va en el cliente. Ya están ejecutados en el SQL Editor
+`supabase/schema.sql` (tablas, RLS y seed de los 12 puntos) y `supabase/usuarios.sql`
+(Laura y los dos guardias en Auth + `profiles`), así que la app lee el catálogo real
+y escribe la operación contra Supabase.
 
 ## Antifraude
 
