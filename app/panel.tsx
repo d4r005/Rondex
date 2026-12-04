@@ -1,7 +1,8 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Chip, Divider, Header, Screen, SectionTitle, StatTile } from '../src/components/ui';
+import { useRouter } from 'expo-router';
+import { Card, Chip, Divider, Header, IconBtn, Screen, SectionTitle, StatTile } from '../src/components/ui';
 import { PlantMap } from '../src/components/PlantMap';
 import { useApp } from '../src/lib/store';
 import { ago, pct, time } from '../src/lib/format';
@@ -15,7 +16,8 @@ const GUARDS_TURNO = [
 ];
 
 export default function Panel() {
-  const { state, checkpoints } = useApp();
+  const router = useRouter();
+  const { state, checkpoints, session } = useApp();
   const round = state.round;
   const statusOf = (id: string) => (round.scans.some((s) => s.checkpointId === id) ? 'ok' as const : 'pending' as const);
   const openIncidents = state.incidents.filter((i) => i.status !== 'cerrado');
@@ -23,11 +25,15 @@ export default function Panel() {
   return (
     <Screen>
       <Header
-        back
-        kicker="Vista supervisor"
+        kicker={session?.role === 'admin' ? 'Administrador' : 'Vista supervisor'}
         title="Panel de la planta"
         subtitle="Cumplimiento y rondas en vivo"
-        right={<Chip label="EN VIVO" tone="success" icon="radio-button-on" />}
+        right={
+          <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+            <Chip label="EN VIVO" tone="success" icon="radio-button-on" />
+            <IconBtn icon="grid-outline" onPress={() => router.push('/(tabs)')} />
+          </View>
+        }
       />
 
       <View style={{ flexDirection: 'row', gap: 9 }}>

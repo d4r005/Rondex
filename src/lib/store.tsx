@@ -1,13 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Checkpoint, Finding, Guard, Incident, KeyLoan, LogEntry, LogKind, Round, ScanResult, Severity, Visit,
+  Checkpoint, Finding, Guard, Incident, KeyLoan, LogEntry, LogKind, Role, Round, ScanResult, Severity, Visit,
 } from './types';
-import { CHECKPOINTS, GUARDS, SITE, buildDemoState } from './seed';
+import { CHECKPOINTS, SITE, buildDemoState } from './seed';
 import { enqueue, flush, pendingCount, subscribeOutbox } from './queue';
-import { isBackendConfigured } from './supabase';
+import { isBackendConfigured, supabase } from './supabase';
+import { ACCOUNTS, accountById, verifyLocal } from './auth';
 
 const STATE_KEY = 'rondex.state.v2';
+const SESSION_KEY = 'rondex.session.v1';
 
 type AppState = {
   round: Round;
@@ -18,6 +20,8 @@ type AppState = {
   keys: KeyLoan[];
 };
 
+type LoginResult = { ok: boolean; role?: Role; error?: string };
+
 type Ctx = {
   ready: boolean;
   session: Guard | null;
@@ -26,7 +30,7 @@ type Ctx = {
   checkpoints: Checkpoint[];
   pending: number;
   online: boolean;
-  login: (employeeNo: string, pin: string) => { ok: boolean; error?: string };
+  login: (identifier: string, secret: string) => Promise<LoginResult>;
   logout: () => void;
   scanCheckpoint: (checkpointId: string, data: Partial<ScanResult>) => void;
   addIncident: (data: { category: string; severity: Severity; description: string; checkpointId?: string; photo?: string }) => Incident;
@@ -67,12 +71,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [online, setOnline] = useState(true);
   const hydrated = useRef(false);
 
-  // Restaurar estado local (offline-first)
+  // Restaurar estado local y sesión (offline-first)
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STATE_KEY);
         if (raw) setState(JSON.parse(raw) as AppState);
+        const savedId = await AsyncStorage.getItem(SESSION_KEY);
+        const account = savedId ? accountById(savedId) : null;
+        if (account) setSession(account);
       } catch {
         /* estado demo */
       } finally {
@@ -93,14 +100,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STATE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state]);
 
-  const login = useCallback((employeeNo: string, pin: string) => {
-    const guard = GUARDS.find((g) => g.employeeNo === employeeNo.trim() && g.pin === pin.trim());
-    if (!guard) return { ok: false, error: 'Número de empleado o PIN incorrecto' };
-    setSession(guard);
-    return { ok: true };
+  const login = useCallback(async (identifier: string, secret: string): Promise<LoginResult> => {
+    const id = identifier.trim();
+    if (!id || !secret.trim()) return { ok: false, error: 'Captura tus credenciales' };
+
+    // Con Supabase configurado, el correo se valida contra Supabase Auth.
+    const sb = supabase();
+    if (sb && id.includes('@')) {
+      const { data, error } = await sb.auth.signInWithPassword({ email: id, password: secret });
+      if (error) return { ok: false, error: 'Correo o contraseña incorrectos' };
+      const known = ACCOUNTS.find((a) => a.email?.toLowerCase() === id.toLowerCase());
+      const account: Guard =
+        known ?? {
+          id: data.user?.id ?? 'sb-user',
+          name: data.user?.email ?? 'Usuario',
+          employeeNo: '—',
+          role: 'guardia',
+          shift: 'Turno',
+          initials: (data.user?.email ?? 'US').slice(0, 2).toUpperCase(),
+        };
+      await AsyncStorage.setItem(SESSION_KEY, account.id).catch(() => undefined);
+      setSession(account);
+      return { ok: true, role: account.role };
+    }
+
+    const account = verifyLocal(id, secret);
+    if (!account) return { ok: false, error: 'Credenciales incorrectas' };
+    await AsyncStorage.setItem(SESSION_KEY, account.id).catch(() => undefined);
+    setSession(account);
+    return { ok: true, role: account.role };
   }, []);
 
-  const logout = useCallback(() => setSession(null), []);
+  const logout = useCallback(() => {
+    AsyncStorage.removeItem(SESSION_KEY).catch(() => undefined);
+    setSession(null);
+  }, []);
 
   const scanCheckpoint = useCallback((checkpointId: string, data: Partial<ScanResult>) => {
     setState((prev) => {
@@ -113,7 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         photo: data.photo,
         note: data.note,
         checklist: data.checklist ?? {},
-        guardId: data.guardId ?? 'g-1187',
+        guardId: data.guardId ?? 'u-guard',
         roundId: prev.round.id,
         offline: !isBackendConfigured,
       };
@@ -147,7 +181,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       photo: data.photo,
       createdAt: now.toISOString(),
       status: 'abierto',
-      guardName: GUARDS[0].name,
+      guardName: session?.name ?? ACCOUNTS[2].name,
       synced: false,
     };
     setState((prev) => ({ ...prev, incidents: [incident, ...prev.incidents] }));
@@ -163,16 +197,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       guard_name: incident.guardName,
     }).catch(() => undefined);
     return incident;
-  }, []);
+  }, [session]);
 
   const addLog = useCallback((kind: LogKind, text: string) => {
     const entry: LogEntry = {
       id: `l-${Date.now()}`,
       kind,
       text,
-      author: GUARDS[0].name,
+      author: session?.name ?? ACCOUNTS[2].name,
       createdAt: new Date().toISOString(),
-      shift: 'Matutino',
+      shift: session?.shift?.split(' ')[0] ?? 'Matutino',
       synced: false,
     };
     setState((prev) => ({ ...prev, log: [entry, ...prev.log] }));
@@ -183,7 +217,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       created_at: entry.createdAt,
       shift: entry.shift,
     }).catch(() => undefined);
-  }, []);
+  }, [session]);
 
   const addVisit = useCallback<Ctx['addVisit']>((data) => {
     const visit: Visit = {
@@ -226,17 +260,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const finishRound = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      round: { ...prev.round, status: 'completada' },
-    }));
+    setState((prev) => ({ ...prev, round: { ...prev.round, status: 'completada' } }));
   }, []);
 
   const startRound = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      round: { ...prev.round, status: 'en_curso', scans: [] },
-    }));
+    setState((prev) => ({ ...prev, round: { ...prev.round, status: 'en_curso', scans: [] } }));
   }, []);
 
   const sync = useCallback(async () => {

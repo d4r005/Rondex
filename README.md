@@ -58,8 +58,33 @@ npx expo start --android
 npx expo start --web    # vista rápida en navegador
 ```
 
-Credenciales de demostración: empleado **1187**, PIN **1187**.
-`DEMO_AUTOLOGIN` en `src/lib/config.ts` abre la sesión sola; ponlo en `false` para producción.
+### Acceso
+
+| Rol | Usuario | Clave |
+|---|---|---|
+| Administrador | `d4r005@gmail.com` | la contraseña que definió el dueño (solo se guarda su hash) |
+| Supervisor | `laura.ontiveros@naf.mx` | 0921 |
+| Guardia | empleado `1187` | PIN 1187 |
+
+Las credenciales viven en `src/lib/auth.ts` como **SHA-256**, nunca en texto plano,
+porque el repo es público. Para cambiar una clave:
+
+```bash
+node -e "console.log(require('crypto').createHash('sha256').update('NUEVA_CLAVE').digest('hex'))"
+```
+
+La app abre en la pantalla de login y recuerda la sesión hasta cerrarla. El rol decide
+la pantalla inicial: el administrador y el supervisor entran al panel de la planta, el
+guardia entra a su turno.
+
+Con Supabase configurado, el correo se valida contra **Supabase Auth**
+(`signInWithPassword`) y el arreglo local solo resuelve el rol.
+
+Para capturas o pruebas se puede saltar el login:
+
+```bash
+EXPO_PUBLIC_AUTOLOGIN=admin EXPO_PUBLIC_ADMIN_PASS=... npx expo start
+```
 
 ## Generar el APK
 

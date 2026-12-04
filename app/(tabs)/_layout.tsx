@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../../src/theme';
 import { useApp } from '../../src/lib/store';
-import { DEMO_AUTOLOGIN } from '../../src/lib/config';
+import { AUTOLOGIN } from '../../src/lib/config';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -13,10 +13,11 @@ export default function TabsLayout() {
   const { session, ready, login } = useApp();
   const bottom = Platform.OS === 'web' ? 10 : Math.max(insets.bottom, 8);
 
-  // Sin sesión: al login. En demostración se abre con el guardia de ejemplo.
+  // Sin sesión: al login. Con EXPO_PUBLIC_AUTOLOGIN se entra solo (capturas).
   useEffect(() => {
     if (!ready || session) return;
-    if (DEMO_AUTOLOGIN) login('1187', '1187');
+    if (AUTOLOGIN === 'admin') login('d4r005@gmail.com', process.env.EXPO_PUBLIC_ADMIN_PASS ?? '');
+    else if (AUTOLOGIN === 'guard') login('1187', '1187');
     else router.replace('/login');
   }, [ready, session, login, router]);
 

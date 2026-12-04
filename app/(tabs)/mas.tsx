@@ -37,7 +37,9 @@ export default function Mas() {
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={[T.h3, { fontSize: 15 }]}>{session?.name ?? 'Sin sesión'}</Text>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>
-              Empleado {session?.employeeNo} · {session?.shift}
+              {session?.role === 'admin'
+                ? 'd4r005@gmail.com · Administración'
+                : `Empleado ${session?.employeeNo} · ${session?.shift}`}
             </Text>
           </View>
           <Chip label={session?.role ?? 'guardia'} tone="primary" />

@@ -1,11 +1,11 @@
-export type Role = 'guardia' | 'supervisor';
+export type Role = 'guardia' | 'supervisor' | 'admin';
 
 export type Guard = {
   id: string;
   name: string;
   employeeNo: string;
   role: Role;
-  pin: string;
+  pin?: string;
   shift: string;
   initials: string;
 };
