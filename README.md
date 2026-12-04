@@ -107,7 +107,10 @@ teléfono) el administrador puede:
 
 ### Puntos de la ronda (administrador)
 
-En **Puntos de la ronda** se define qué revisa el guardia y en qué orden:
+En **Puntos de la ronda** se define qué revisa el guardia y en qué orden. Los 15
+puntos del formato ya vienen con su nombre bilingüe (español / chino) y su área
+bilingüe, igual que el documento, así que el chino se ve en la app y en el
+reporte, no solo en los encabezados del PDF:
 
 - agregar un punto con código (`CP-16`), nombre, zona, método (QR, NFC o GPS),
   riesgo, radio GPS, checklist y coordenadas opcionales;

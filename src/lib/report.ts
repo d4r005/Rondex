@@ -61,10 +61,41 @@ function stateOf(scan?: ScanResult): 'ok' | 'bad' | 'none' {
   return 'ok';
 }
 
+/**
+ * Los recorridos del formato, no solo los que ya existen como ronda: la matriz
+ * siempre trae las mismas columnas cada 4 h (04:00, 08:00, 12:00, 16:00, 20:00 y
+ * 24:00). Si un recorrido no se hizo, su columna queda vacía en vez de faltar.
+ */
+function formSlots(current: ReportRound, rounds: ReportRound[]): ReportRound[] {
+  const start = new Date(current.windowStart);
+  const end = new Date(current.windowEnd);
+  const lenMs = Math.max(60_000, end.getTime() - start.getTime());
+  const perDay = Math.max(1, Math.round((24 * 3600_000) / lenMs));
+
+  // El día del formato arranca a las 04:00; antes de esa hora seguimos en la
+  // hoja anterior, cuyo último recorrido es el de 24:00.
+  const anchor = new Date(start);
+  anchor.setHours(4, 0, 0, 0);
+  if (start.getTime() < anchor.getTime()) anchor.setDate(anchor.getDate() - 1);
+
+  const minute = (iso: string) => Math.floor(new Date(iso).getTime() / 60_000);
+  const byStart = new Map(rounds.map((r) => [minute(r.windowStart), r]));
+
+  return Array.from({ length: perDay }, (_, i) => {
+    const from = new Date(anchor.getTime() + i * lenMs);
+    const real = byStart.get(minute(from.toISOString()));
+    return {
+      id: real?.id ?? `slot-${i + 1}`,
+      windowStart: from.toISOString(),
+      windowEnd: new Date(from.getTime() + lenMs).toISOString(),
+    };
+  });
+}
+
 export function buildShiftReportHtml(input: ReportInput): string {
   const now = input.now ?? new Date();
-  const rounds = input.rounds.length ? [...input.rounds] : [input.currentRound];
-  rounds.sort((a, b) => (a.windowStart < b.windowStart ? -1 : 1));
+  // Columnas fijas del formato: cada 4 h, aunque alguna ronda no se haya hecho.
+  const rounds = formSlots(input.currentRound, input.rounds);
 
   const verified = new Set(input.scans.map((s) => s.checkpointId));
   const done = input.checkpoints.filter((c) => verified.has(c.id)).length;
@@ -163,8 +194,8 @@ export function buildShiftReportHtml(input: ReportInput): string {
   th { background:#F2F4F7; font-size:8.5px; text-transform:uppercase; letter-spacing:0.4px; color:#344054; }
   .c { text-align:center; }
   .time { width:34px; }
-  .zone { font-weight:700; background:#FAFAFA; width:90px; }
-  .pt { font-size:9.5px; }
+  .zone { font-weight:700; background:#FAFAFA; width:104px; font-size:9px; }
+  .pt { font-size:9px; }
   .obs { font-size:8.5px; color:#475467; width:150px; }
   .ok { color:#067647; font-weight:800; font-size:12px; }
   .bad { color:#B42318; font-weight:800; font-size:12px; }

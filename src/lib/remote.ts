@@ -392,9 +392,15 @@ export async function fetchRoundScans(roundId: string): Promise<ScanResult[]> {
 }
 
 /** Inicio y fin del día local, en ISO (para filtrar "hoy"). */
+/**
+ * Día del formato: arranca a las 04:00 y cierra a las 04:00 del día siguiente,
+ * porque el último recorrido (24:00) corre de medianoche a 4 de la mañana y
+ * pertenece a la hoja del día anterior.
+ */
 export function dayBounds(now = new Date()) {
   const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
+  start.setHours(4, 0, 0, 0);
+  if (now.getTime() < start.getTime()) start.setDate(start.getDate() - 1);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   return { from: start.toISOString(), to: end.toISOString() };
