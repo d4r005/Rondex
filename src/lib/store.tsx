@@ -1,23 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Checkpoint, Finding, Guard, GuardRef, Incident, KeyLoan, LogEntry, LogKind, Role, Round, RoundRef,
-  ScanResult, Severity, Site, Visit,
+  Checkpoint, DayRound, Finding, Guard, GuardRef, Incident, KeyLoan, LogEntry, LogKind, Role, Round, RoundRef,
+  ScanResult, Severity, Site, Staff, Visit,
 } from './types';
-import { CHECKPOINTS, SITE, buildDemoState } from './seed';
+import { CHECKPOINTS, SITE } from './seed';
 import { enqueue, flush, pendingCount, subscribeOutbox } from './queue';
 import { isBackendConfigured, supabase } from './supabase';
-import { ACCOUNTS, accountById, verifyLocal } from './auth';
-import { RemoteRoute, fetchCheckpoints, fetchProfile, fetchRoute, fetchSite, roundWindow } from './remote';
+import { emailForEmployee, guardFromProfile } from './auth';
+import {
+  RemoteProfile, RemoteRoute, dayBounds, fetchCheckpoints, fetchDayRounds, fetchFindings, fetchIncidents,
+  fetchKeyLoans, fetchLogEntries, fetchProfile, fetchRoute, fetchScansForRounds, fetchSite, fetchStaff,
+  fetchVisits, roundWindow,
+} from './remote';
 import { clearIdMap } from './ids';
 
-const STATE_KEY = 'rondex.state.v2';
-const SESSION_KEY = 'rondex.session.v1';
-
-/** Los usuarios del personal viven en Supabase Auth con este correo interno. */
-export const STAFF_EMAIL_DOMAIN = 'naf.mx';
-export const emailForEmployee = (employeeNo: string) =>
-  `empleado.${employeeNo.trim()}@${STAFF_EMAIL_DOMAIN}`;
+const STATE_KEY = 'rondex.state.v3';
+const SESSION_KEY = 'rondex.session.v2';
 
 type AppState = {
   site: Site;
@@ -28,9 +27,15 @@ type AppState = {
   log: LogEntry[];
   visits: Visit[];
   keys: KeyLoan[];
+  /** Personal real del sitio, desde `profiles`. */
+  staff: Staff[];
+  /** Rondas de hoy en el servidor (de todos los guardias). */
+  dayRounds: DayRound[];
+  /** Escaneos de hoy en el servidor (de todos los guardias). */
+  dayScans: ScanResult[];
 };
 
-type LoginResult = { ok: boolean; role?: Role; error?: string; offline?: boolean };
+type LoginResult = { ok: boolean; role?: Role; error?: string };
 
 type Ctx = {
   ready: boolean;
@@ -38,6 +43,7 @@ type Ctx = {
   site: Site;
   state: AppState;
   checkpoints: Checkpoint[];
+  staff: Staff[];
   /** De dónde salió el catálogo que se está mostrando. */
   source: 'local' | 'supabase';
   refreshing: boolean;
@@ -52,6 +58,7 @@ type Ctx = {
   addVisit: (data: { name: string; company: string; plate?: string; host: string; purpose: string; photo?: string }) => void;
   checkoutVisit: (id: string) => void;
   toggleKey: (id: string) => void;
+  sendSos: (data: { location?: string; lat?: number; lng?: number }) => void;
   finishRound: () => void;
   startRound: () => void;
   sync: () => Promise<void>;
@@ -65,22 +72,53 @@ export function useApp() {
   return ctx;
 }
 
-const initial = (): AppState => {
-  const demo = buildDemoState();
+/** Ventana de 2 h que corresponde a la hora actual, mientras llega la ruta del servidor. */
+function localWindow(now = new Date()) {
+  const slot = Math.floor(now.getHours() / 2);
+  const start = new Date(now);
+  start.setHours(slot * 2, 0, 0, 0);
+  const end = new Date(start.getTime() + 2 * 3600_000);
+  return { index: slot + 1, total: 12, start: start.toISOString(), end: end.toISOString() };
+}
+
+function emptyRound(checkpointIds: string[], now = new Date()): Round {
+  const w = localWindow(now);
+  const stamp = w.start.slice(0, 10).replace(/-/g, '');
   return {
-    site: SITE,
-    checkpoints: CHECKPOINTS,
-    round: demo.round,
-    incidents: demo.incidents,
-    findings: demo.findings,
-    log: demo.log,
-    visits: demo.visits,
-    keys: demo.keys,
+    id: `r-${w.index}-${stamp}`,
+    name: `Ronda general · Ronda ${w.index}`,
+    index: w.index,
+    total: w.total,
+    windowStart: w.start,
+    windowEnd: w.end,
+    status: 'en_curso',
+    checkpointIds,
+    scans: [],
   };
-};
+}
+
+const initial = (): AppState => ({
+  site: SITE,
+  checkpoints: CHECKPOINTS,
+  round: emptyRound(CHECKPOINTS.map((c) => c.id)),
+  incidents: [],
+  findings: [],
+  log: [],
+  visits: [],
+  keys: [],
+  staff: [],
+  dayRounds: [],
+  dayScans: [],
+});
 
 const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id, i) => id === b[i]);
+
+const sameInstant = (a: string, b: string) => {
+  const ta = new Date(a).getTime();
+  const tb = new Date(b).getTime();
+  return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
+};
 
 /**
  * Ajusta la ronda local a la ruta que viene de Supabase.
@@ -91,7 +129,7 @@ function applyRoute(prev: Round, route: RemoteRoute, checkpoints: Checkpoint[]):
   const window = roundWindow(route);
   const inCatalog = route.checkpointIds.filter((id) => checkpoints.some((c) => c.id === id));
   const order = inCatalog.length ? inCatalog : checkpoints.map((c) => c.id);
-  const sameWindow = prev.index === window.index && prev.windowStart === window.start;
+  const sameWindow = prev.index === window.index && sameInstant(prev.windowStart, window.start);
   const name = `${route.name} · Ronda ${window.index}`;
 
   if (sameWindow && sameIds(prev.checkpointIds, order)) {
@@ -109,6 +147,13 @@ function applyRoute(prev: Round, route: RemoteRoute, checkpoints: Checkpoint[]):
     checkpointIds: order,
     scans: sameWindow ? prev.scans.filter((s) => order.includes(s.checkpointId)) : [],
   };
+}
+
+/** Lo que ya está en el servidor manda; lo capturado sin red se conserva. */
+function mergeScans(local: ScanResult[], remote: ScanResult[]): ScanResult[] {
+  const seen = new Set(remote.map((s) => s.checkpointId));
+  const pending = local.filter((s) => !seen.has(s.checkpointId)).map((s) => ({ ...s, offline: true }));
+  return [...remote, ...pending].sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -131,7 +176,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     sessionRef.current = session;
   }, [session]);
 
-  /** Trae sitio, puntos, ruta y perfil del servidor; si falla, sigue el local. */
+  const saveSession = useCallback(async (account: Guard | null) => {
+    setSession(account);
+    sessionRef.current = account;
+    if (account) await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(account)).catch(() => undefined);
+    else await AsyncStorage.removeItem(SESSION_KEY).catch(() => undefined);
+  }, []);
+
+  /** Trae sitio, catálogo, ruta, personal y operación del día; si falla, sigue lo local. */
   const refresh = useCallback(async () => {
     if (!isBackendConfigured) return;
     setRefreshing(true);
@@ -139,47 +191,84 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const remoteSite = await fetchSite();
       if (!remoteSite) return;
 
-      const [checkpoints, route] = await Promise.all([
-        fetchCheckpoints(remoteSite.id),
-        fetchRoute(remoteSite.id),
-      ]);
-
       const sb = supabase();
-      let profile: Awaited<ReturnType<typeof fetchProfile>> = null;
+      let profile: RemoteProfile | null = null;
       if (sb) {
         const { data: auth } = await sb.auth.getUser();
         if (auth.user) profile = await fetchProfile(auth.user.id);
       }
 
-      if (profile) {
-        const local = accountById(sessionRef.current?.id ?? '') ?? ACCOUNTS.find((a) => a.employeeNo === profile.employeeNo);
-        const next: Guard = {
-          id: profile.id,
-          name: profile.fullName,
-          employeeNo: profile.employeeNo,
-          role: profile.role,
-          shift: local?.shift ?? (profile.role === 'guardia' ? 'Turno' : 'Administración'),
-          initials: local?.initials ?? profile.fullName.slice(0, 2).toUpperCase(),
-        };
-        setSession(next);
-        await AsyncStorage.setItem(SESSION_KEY, next.id).catch(() => undefined);
+      // Un usuario desactivado por el administrador pierde el acceso de inmediato.
+      if (profile && !profile.active) {
+        await sb?.auth.signOut().catch(() => undefined);
+        await saveSession(null);
+        return;
       }
 
+      if (profile) {
+        const account = guardFromProfile({
+          id: profile.id,
+          fullName: profile.fullName,
+          employeeNo: profile.employeeNo,
+          role: profile.role,
+          email: sessionRef.current?.email,
+        });
+        await saveSession(account);
+      }
+
+      const [checkpoints, route] = await Promise.all([
+        fetchCheckpoints(remoteSite.id),
+        fetchRoute(remoteSite.id),
+      ]);
       if (!checkpoints.length) return;
 
-      setState((prev) => ({
-        ...prev,
-        site: { ...remoteSite, address: prev.site.address },
-        checkpoints,
-        round: route ? applyRoute(prev.round, route, checkpoints) : prev.round,
-      }));
+      const { from, to } = dayBounds();
+      const [staff, incidents, findings, log, visits, keys, rounds] = await Promise.all([
+        fetchStaff(remoteSite.id),
+        fetchIncidents(remoteSite.id),
+        fetchFindings(remoteSite.id),
+        fetchLogEntries(remoteSite.id),
+        fetchVisits(remoteSite.id),
+        fetchKeyLoans(remoteSite.id),
+        fetchDayRounds(remoteSite.id, from, to),
+      ]);
+      const scans = await fetchScansForRounds(rounds.map((r) => r.id));
+
+      const guardId = profile?.id ?? sessionRef.current?.id;
+
+      setState((prev) => {
+        const round = route ? applyRoute(prev.round, route, checkpoints) : prev.round;
+        const ownRound = rounds.find(
+          (r) => r.guardId === guardId && sameInstant(r.windowStart, round.windowStart),
+        );
+        const ownScans = ownRound ? scans.filter((s) => s.roundId === ownRound.id) : [];
+
+        return {
+          ...prev,
+          site: remoteSite,
+          checkpoints,
+          staff,
+          incidents,
+          findings,
+          log,
+          visits,
+          keys,
+          dayRounds: rounds,
+          dayScans: scans,
+          round: {
+            ...round,
+            status: ownRound?.status ?? round.status,
+            scans: mergeScans(round.scans, ownScans),
+          },
+        };
+      });
       setSource('supabase');
     } catch {
       /* sin red o sin permisos: se queda el catálogo guardado */
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [saveSession]);
 
   // Restaurar estado local y sesión (offline-first)
   useEffect(() => {
@@ -188,19 +277,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const raw = await AsyncStorage.getItem(STATE_KEY);
         if (raw) {
           const saved = JSON.parse(raw) as Partial<AppState>;
+          // Solo se restaura la operación de hoy: nada de días anteriores.
+          const { from, to } = dayBounds();
+          const today = (iso?: string) => Boolean(iso && iso >= from && iso < to);
           setState((prev) => ({
             ...prev,
             ...saved,
             site: saved.site ?? prev.site,
             checkpoints: saved.checkpoints?.length ? saved.checkpoints : prev.checkpoints,
             round: saved.round ?? prev.round,
+            staff: saved.staff ?? [],
+            dayRounds: (saved.dayRounds ?? []).filter((r) => today(r.windowStart)),
+            dayScans: (saved.dayScans ?? []).filter((s) => today(s.scannedAt)),
           }));
         }
-        const savedId = await AsyncStorage.getItem(SESSION_KEY);
-        const account = savedId ? accountById(savedId) : null;
-        if (account) setSession(account);
+        const savedSession = await AsyncStorage.getItem(SESSION_KEY);
+        if (savedSession) {
+          const account = JSON.parse(savedSession) as Guard;
+          if (account?.id) {
+            setSession(account);
+            sessionRef.current = account;
+          }
+        }
       } catch {
-        /* estado demo */
+        /* sin estado guardado: se arranca vacío */
       } finally {
         hydrated.current = true;
         setReady(true);
@@ -220,51 +320,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STATE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state]);
 
+  /**
+   * Inicio de sesión contra Supabase Auth.
+   * El número de empleado se traduce a `empleado.<número>@naf.mx`; el
+   * administrador y el supervisor pueden entrar con su correo real.
+   */
   const login = useCallback(async (identifier: string, secret: string): Promise<LoginResult> => {
     const id = identifier.trim();
-    const pass = secret.trim();
+    const pass = secret;
     if (!id || !pass) return { ok: false, error: 'Captura tus credenciales' };
 
-    // Número de empleado y correo entran por el mismo Auth: el personal usa
-    // empleado.<número>@naf.mx, el administrador su correo real.
-    const email = id.includes('@') ? id.toLowerCase() : emailForEmployee(id);
     const sb = supabase();
+    if (!sb) return { ok: false, error: 'Sin conexión con el servidor. Conéctate a internet para iniciar sesión.' };
 
-    if (sb) {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-      if (!error && data.user) {
-        const profile = await fetchProfile(data.user.id);
-        const known = ACCOUNTS.find((a) => a.employeeNo === (profile?.employeeNo ?? id));
-        const account: Guard = {
-          id: profile?.id ?? data.user.id,
-          name: profile?.fullName ?? known?.name ?? data.user.email ?? 'Usuario',
-          employeeNo: profile?.employeeNo ?? known?.employeeNo ?? id,
-          role: profile?.role ?? known?.role ?? 'guardia',
-          shift: known?.shift ?? 'Turno',
-          initials: known?.initials ?? (profile?.fullName ?? 'US').slice(0, 2).toUpperCase(),
-        };
-        await AsyncStorage.setItem(SESSION_KEY, account.id).catch(() => undefined);
-        setSession(account);
-        await refresh();
-        return { ok: true, role: account.role };
-      }
+    const email = id.includes('@') ? id.toLowerCase() : emailForEmployee(id);
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error || !data.user) return { ok: false, error: 'Credenciales incorrectas' };
+
+    const profile = await fetchProfile(data.user.id);
+    if (!profile) {
+      await sb.auth.signOut().catch(() => undefined);
+      return { ok: false, error: 'Tu usuario no tiene perfil en Rondex. Pide al administrador que te registre.' };
+    }
+    if (!profile.active) {
+      await sb.auth.signOut().catch(() => undefined);
+      return { ok: false, error: 'Tu usuario está desactivado. Habla con el administrador.' };
     }
 
-    // Sin red (o sin usuario en Auth todavía) se valida contra el hash local:
-    // la app sigue operando y la cola espera a tener sesión del servidor.
-    const account = verifyLocal(id, pass);
-    if (!account) return { ok: false, error: 'Credenciales incorrectas' };
-    await AsyncStorage.setItem(SESSION_KEY, account.id).catch(() => undefined);
-    setSession(account);
-    return { ok: true, role: account.role, offline: true };
-  }, [refresh]);
+    const account = guardFromProfile({
+      id: profile.id,
+      fullName: profile.fullName,
+      employeeNo: profile.employeeNo,
+      role: profile.role,
+      email: data.user.email ?? undefined,
+    });
+    await saveSession(account);
+    await refresh();
+    return { ok: true, role: account.role };
+  }, [refresh, saveSession]);
 
   const logout = useCallback(() => {
-    AsyncStorage.removeItem(SESSION_KEY).catch(() => undefined);
+    saveSession(null).catch(() => undefined);
     supabase()?.auth.signOut().catch(() => undefined);
     clearIdMap().catch(() => undefined);
-    setSession(null);
-  }, []);
+  }, [saveSession]);
 
   const guardRef = useCallback((): GuardRef | undefined => {
     const current = sessionRef.current;
@@ -281,22 +380,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const scanCheckpoint = useCallback((checkpointId: string, data: Partial<ScanResult>) => {
-    const prev = stateRef.current;
+  const scanCheckpoint = useCallback<Ctx['scanCheckpoint']>((checkpointId, data) => {
+    const round = stateRef.current.round;
+    const guardId = sessionRef.current?.id ?? '';
+    const cp = stateRef.current.checkpoints.find((c) => c.id === checkpointId);
     const scan: ScanResult = {
       checkpointId,
       scannedAt: new Date().toISOString(),
-      method: data.method ?? 'qr',
-      gpsOk: data.gpsOk ?? true,
-      distanceM: data.distanceM ?? 0,
+      method: data.method ?? cp?.method ?? 'qr',
+      gpsOk: data.gpsOk ?? false,
+      distanceM: data.distanceM,
       photo: data.photo,
       note: data.note,
       checklist: data.checklist ?? {},
-      guardId: data.guardId ?? sessionRef.current?.id ?? 'u-guard',
-      roundId: prev.round.id,
-      offline: !isBackendConfigured,
+      guardId,
+      roundId: round.id,
+      offline: true,
     };
-    const scans = [...prev.round.scans.filter((s) => s.checkpointId !== checkpointId), scan];
+
+    const prev = stateRef.current;
+    const scans = [...prev.round.scans.filter((s) => s.checkpointId !== checkpointId), scan]
+      .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
+
     setState({ ...prev, round: { ...prev.round, scans } });
 
     enqueue('scan', {
@@ -306,7 +411,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       scanned_at: scan.scannedAt,
       method: scan.method,
       gps_ok: scan.gpsOk,
-      distance_m: scan.distanceM,
+      distance_m: scan.distanceM ?? null,
       photo_url: scan.photo ?? null,
       note: scan.note ?? null,
       checklist: scan.checklist,
@@ -317,7 +422,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const now = new Date();
     const incident: Incident = {
       id: `i-${now.getTime()}`,
-      folio: `INC-${now.getFullYear()}-${String(140 + Math.floor(Math.random() * 60)).padStart(4, '0')}`,
+      folio: `INC-${now.getFullYear()}-${String(now.getTime()).slice(-4)}`,
       category: data.category,
       severity: data.severity,
       description: data.description,
@@ -325,7 +430,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       photo: data.photo,
       createdAt: now.toISOString(),
       status: 'abierto',
-      guardName: sessionRef.current?.name ?? ACCOUNTS[2].name,
+      guardName: sessionRef.current?.name ?? 'Sin sesión',
       synced: false,
     };
     const prev = stateRef.current;
@@ -350,9 +455,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       id: `l-${Date.now()}`,
       kind,
       text,
-      author: sessionRef.current?.name ?? ACCOUNTS[2].name,
+      author: sessionRef.current?.name ?? 'Sin sesión',
       createdAt: new Date().toISOString(),
-      shift: sessionRef.current?.shift?.split(' ')[0] ?? 'Matutino',
+      shift: sessionRef.current?.shift ?? 'Turno',
       synced: false,
     };
     const prev = stateRef.current;
@@ -368,15 +473,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [guardRef]);
 
   const addVisit = useCallback<Ctx['addVisit']>((data) => {
+    const now = new Date();
+    const used = stateRef.current.visits
+      .map((v) => Number(String(v.badge ?? '').replace(/\D/g, '')))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    const nextBadge = used.length ? Math.max(...used) + 1 : 101;
+
     const visit: Visit = {
-      id: `v-${Date.now()}`,
+      id: `v-${now.getTime()}`,
       name: data.name,
       company: data.company,
       plate: data.plate,
-      badge: `V-${106 + Math.floor(Math.random() * 40)}`,
+      badge: `V-${nextBadge}`,
       host: data.host,
       purpose: data.purpose,
-      inAt: new Date().toISOString(),
+      inAt: now.toISOString(),
       photo: data.photo,
     };
     const prev = stateRef.current;
@@ -408,6 +519,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const sendSos = useCallback<Ctx['sendSos']>((data) => {
+    enqueue('sos', {
+      guard: guardRef(),
+      guard_name: sessionRef.current?.name ?? 'Sin sesión',
+      lat: data.lat ?? null,
+      lng: data.lng ?? null,
+      location: data.location ?? null,
+      created_at: new Date().toISOString(),
+    }).catch(() => undefined);
+  }, [guardRef]);
+
   const finishRound = useCallback(() => {
     setState((prev) => ({ ...prev, round: { ...prev.round, status: 'completada' } }));
   }, []);
@@ -430,6 +552,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       site: state.site,
       state,
       checkpoints: state.checkpoints,
+      staff: state.staff,
       source,
       refreshing,
       pending,
@@ -443,11 +566,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addVisit,
       checkoutVisit,
       toggleKey,
+      sendSos,
       finishRound,
       startRound,
       sync,
     }),
-    [ready, session, state, source, refreshing, pending, online, login, logout, refresh, scanCheckpoint, addIncident, addLog, addVisit, checkoutVisit, toggleKey, finishRound, startRound, sync],
+    [ready, session, state, source, refreshing, pending, online, login, logout, refresh, scanCheckpoint, addIncident, addLog, addVisit, checkoutVisit, toggleKey, sendSos, finishRound, startRound, sync],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

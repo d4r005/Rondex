@@ -28,9 +28,22 @@ export type Guard = {
   name: string;
   employeeNo: string;
   role: Role;
-  pin?: string;
   shift: string;
   initials: string;
+  email?: string;
+};
+
+/**
+ * Persona del personal tal como vive en `profiles`.
+ * Es la única fuente de usuarios: no hay lista de cuentas en el cliente.
+ */
+export type Staff = {
+  id: string;
+  fullName: string;
+  employeeNo: string;
+  role: Role;
+  active: boolean;
+  email?: string;
 };
 
 export type CheckMethod = 'qr' | 'nfc' | 'gps';
@@ -48,14 +61,22 @@ export type Checkpoint = {
   checklist: ChecklistItem[];
   x: number; // posición en el plano del sitio (0-100)
   y: number;
+  /** Coordenadas reales del punto en la planta (null si no se han capturado). */
+  lat?: number;
+  lng?: number;
+  radiusM?: number;
 };
 
 export type ScanResult = {
   checkpointId: string;
   scannedAt: string;
+  /** Sello de hora del servidor (`scans.server_time`); null si aún no sube. */
+  serverTime?: string;
   method: CheckMethod;
+  /** true solo si se pudo comprobar que el guardia estaba dentro del radio. */
   gpsOk: boolean;
-  distanceM: number;
+  /** Distancia real al punto; undefined cuando no hay GPS o coordenadas. */
+  distanceM?: number;
   photo?: string;
   note?: string;
   checklist: Record<string, boolean>;
@@ -74,6 +95,17 @@ export type Round = {
   status: 'pendiente' | 'en_curso' | 'completada' | 'vencida';
   checkpointIds: string[];
   scans: ScanResult[];
+};
+
+/** Ronda del día tal como está en Supabase (para el panel del supervisor). */
+export type DayRound = {
+  id: string;
+  guardId: string | null;
+  guardName?: string;
+  index: number;
+  status: Round['status'];
+  windowStart: string;
+  windowEnd: string;
 };
 
 export type Severity = 'baja' | 'media' | 'alta' | 'critica';

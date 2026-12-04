@@ -1,4 +1,9 @@
--- Rondex · usuarios del personal (Laura + guardias)
+-- Rondex · usuarios del personal (bootstrap)
+--
+-- AVISO: este archivo deja el PIN igual al número de empleado, que solo sirve
+-- para el primer arranque. Después del primer ingreso, el administrador debe
+-- cambiar cada PIN desde la app (Usuarios del sitio → Nuevo PIN). Si vuelves a
+-- correr este archivo, los PIN regresan a los valores de aquí.
 --
 -- Ejecutar DESPUÉS de supabase/schema.sql, en el SQL Editor de Supabase.
 -- Es idempotente: se puede correr las veces que haga falta.

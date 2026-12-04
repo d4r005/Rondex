@@ -42,7 +42,7 @@ export default function NuevoIncidente() {
       const res = await ImagePicker.launchCameraAsync({ quality: 0.5 });
       if (!res.canceled && res.assets?.[0]?.uri) setPhoto(res.assets[0].uri);
     } catch {
-      setPhoto('demo');
+      // Sin cámara o permiso: el incidente se reporta sin foto, no con una simulada.
     }
   };
 
@@ -138,14 +138,7 @@ export default function NuevoIncidente() {
       <Text style={[T.tiny, { color: C.muted, marginTop: S.xl, marginBottom: S.sm }]}>EVIDENCIA</Text>
       {photo ? (
         <View style={{ borderRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.primaryLine }}>
-          {photo === 'demo' ? (
-            <View style={{ height: 130, backgroundColor: '#0A1A2E', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-              <Ionicons name="image" size={24} color={C.primary} />
-              <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>evidencia_incidente.jpg</Text>
-            </View>
-          ) : (
-            <Image source={{ uri: photo }} style={{ width: '100%', height: 150 }} resizeMode="cover" />
-          )}
+          <Image source={{ uri: photo }} style={{ width: '100%', height: 150 }} resizeMode="cover" />
         </View>
       ) : (
         <Pressable
@@ -165,7 +158,9 @@ export default function NuevoIncidente() {
         <View style={{ flexDirection: 'row', gap: 9, alignItems: 'center' }}>
           <Ionicons name="notifications" size={15} color={C.warn} />
           <Text style={{ color: C.warn, fontSize: 11, fontWeight: '700', flex: 1 }}>
-            {severity === 'critica' ? 'Severidad crítica: alerta inmediata a supervisor y jefe de planta' : 'Se avisa al supervisor de turno'}
+            {severity === 'critica'
+              ? 'Severidad crítica: queda marcado para revisión inmediata del supervisor'
+              : 'El incidente entra al panel del supervisor en cuanto se sincroniza'}
           </Text>
         </View>
       </Card>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Btn, Card, Chip, Divider, Field, Header, Screen, SectionTitle, StatTile } from '../../src/components/ui';
+import { Btn, Card, Chip, Divider, Empty, Field, Header, Screen, SectionTitle, StatTile } from '../../src/components/ui';
 import { useApp } from '../../src/lib/store';
 import { time } from '../../src/lib/format';
 import { C, R, S, T } from '../../src/theme';
@@ -69,6 +69,11 @@ export default function Caseta() {
 
       <SectionTitle>Dentro de la planta</SectionTitle>
       <View style={{ gap: 10 }}>
+        {!inside.length ? (
+          <Card>
+            <Empty icon="people-outline" text="No hay visitantes dentro de la planta." />
+          </Card>
+        ) : null}
         {inside.map((v) => (
           <Card key={v.id} style={{ padding: 13 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
@@ -105,6 +110,7 @@ export default function Caseta() {
 
       <SectionTitle>Control de llaves</SectionTitle>
       <Card style={{ paddingVertical: 2 }}>
+        {!state.keys.length ? <Empty icon="key-outline" text="Sin llaves registradas todavía." /> : null}
         {state.keys.map((k, i) => (
           <View key={k.id}>
             {i > 0 ? <Divider /> : null}
@@ -127,6 +133,9 @@ export default function Caseta() {
 
       <SectionTitle>Salidas de hoy</SectionTitle>
       <View style={{ gap: 8 }}>
+        {!today.length ? (
+          <Text style={{ color: C.mutedSoft, fontSize: 11, fontWeight: '600' }}>Sin salidas registradas hoy.</Text>
+        ) : null}
         {today.map((v) => (
           <View
             key={v.id}

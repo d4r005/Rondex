@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Btn, Card, Chip, Divider, Field, Header, Screen } from '../../src/components/ui';
 import { useApp } from '../../src/lib/store';
-import { currentFix } from '../../src/lib/geo';
+import { currentFix, distanceM } from '../../src/lib/geo';
 import { time } from '../../src/lib/format';
 import { C, R, S, T } from '../../src/theme';
 
@@ -19,14 +19,35 @@ export default function Punto() {
   const [checked, setChecked] = useState<Record<string, boolean>>(existing?.checklist ?? {});
   const [note, setNote] = useState(existing?.note ?? '');
   const [photo, setPhoto] = useState<string | undefined>(existing?.photo);
-  const [gps, setGps] = useState<{ ok: boolean; dist: number; acc: number } | null>(null);
+  // `null` = no hubo posición real. No se rellena una distancia inventada.
+  const [gps, setGps] = useState<{ dist?: number; acc?: number } | null>(null);
 
   useEffect(() => {
-    currentFix().then((fix) => {
-      if (fix) setGps({ ok: true, dist: 4 + Math.round(Math.random() * 6), acc: fix.accuracy });
-      else setGps({ ok: true, dist: 7, acc: 12 });
-    });
-  }, []);
+    let alive = true;
+    currentFix()
+      .then((fix) => {
+        if (!alive) return;
+        if (!fix) {
+          setGps(null);
+          return;
+        }
+        const hasCoords = typeof cp.lat === 'number' && typeof cp.lng === 'number';
+        setGps({
+          dist: hasCoords ? distanceM(fix, { lat: cp.lat as number, lng: cp.lng as number }) : undefined,
+          acc: fix.accuracy,
+        });
+      })
+      .catch(() => {
+        if (alive) setGps(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [cp.id, cp.lat, cp.lng]);
+
+  // Solo se marca "en sitio" cuando hay coordenadas del punto y una distancia real.
+  const radius = cp.radiusM ?? 25;
+  const inSite = typeof gps?.dist === 'number' ? gps.dist <= radius : false;
 
   const allChecked = useMemo(
     () => cp.checklist.every((it) => checked[it.id]),
@@ -40,15 +61,15 @@ export default function Punto() {
       const res = await ImagePicker.launchCameraAsync({ quality: 0.5 });
       if (!res.canceled && res.assets?.[0]?.uri) setPhoto(res.assets[0].uri);
     } catch {
-      setPhoto('demo');
+      // Sin cámara o permiso: se queda sin evidencia; no se simula una foto.
     }
   };
 
   const register = () => {
     scanCheckpoint(cp.id, {
       method: cp.method,
-      gpsOk: gps?.ok ?? true,
-      distanceM: gps?.dist ?? 0,
+      gpsOk: inSite,
+      distanceM: typeof gps?.dist === 'number' ? gps.dist : undefined,
       photo,
       note: note.trim() || undefined,
       checklist: checked,
@@ -93,9 +114,14 @@ export default function Punto() {
         <Divider style={{ marginVertical: 13 }} />
 
         <View style={{ flexDirection: 'row', gap: 9 }}>
-          <MiniStat icon="navigate-outline" label="Distancia" value={`${gps?.dist ?? '—'} m`} ok={(gps?.dist ?? 99) <= 25} />
-          <MiniStat icon="locate-outline" label="Precisión" value={`±${gps?.acc ?? '—'} m`} ok />
-          <MiniStat icon="shield-checkmark-outline" label="En sitio" value={(gps?.dist ?? 99) <= 25 ? 'Sí' : 'No'} ok={(gps?.dist ?? 99) <= 25} />
+          <MiniStat
+            icon="navigate-outline"
+            label="Distancia"
+            value={gps ? (typeof gps.dist === 'number' ? `${gps.dist} m` : 'sin coordenadas') : 'sin GPS'}
+            ok={inSite}
+          />
+          <MiniStat icon="locate-outline" label="Precisión" value={gps ? `±${gps.acc} m` : '—'} ok={Boolean(gps)} />
+          <MiniStat icon="shield-checkmark-outline" label="En sitio" value={inSite ? 'Sí' : 'No'} ok={inSite} />
         </View>
       </Card>
 
@@ -136,15 +162,7 @@ export default function Punto() {
       </Text>
       {photo ? (
         <View style={{ borderRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.primaryLine }}>
-          {photo === 'demo' ? (
-            <View style={{ height: 150, backgroundColor: '#0A1A2E', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <Ionicons name="image" size={26} color={C.primary} />
-              <Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>evidencia_cp_{cp.code}.jpg</Text>
-              <Text style={{ color: C.mutedSoft, fontSize: 10 }}>sellada con hora y GPS</Text>
-            </View>
-          ) : (
-            <Image source={{ uri: photo }} style={{ width: '100%', height: 170 }} resizeMode="cover" />
-          )}
+          <Image source={{ uri: photo }} style={{ width: '100%', height: 170 }} resizeMode="cover" />
           <Pressable
             onPress={() => setPhoto(undefined)}
             style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(5,11,24,0.85)', padding: 6, borderRadius: 9 }}

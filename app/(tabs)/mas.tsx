@@ -10,15 +10,18 @@ import { C, R, S, T } from '../../src/theme';
 
 export default function Mas() {
   const router = useRouter();
-  const { session, logout, state, pending, sync, site, checkpoints, source, refreshing, refresh } = useApp();
+  const { session, logout, state, pending, sync, site, checkpoints, source, refreshing, refresh, staff } = useApp();
   const openIncidents = state.incidents.filter((i) => i.status !== 'cerrado').length;
 
-  const items = [
+  const items: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; href: string }[] = [
+    ...(session?.role === 'admin'
+      ? [{ icon: 'people-circle-outline' as const, label: 'Usuarios del sitio', value: `${staff.length} en total`, href: '/admin/usuarios' }]
+      : []),
     { icon: 'warning-outline', label: 'Incidentes', value: `${openIncidents} abiertos`, href: '/incidente/nuevo' },
     { icon: 'construct-outline', label: 'Hallazgos de área', value: `${state.findings.filter((f) => f.status === 'abierto').length} abiertos`, href: '/reporte' },
     { icon: 'document-text-outline', label: 'Reporte de turno', value: 'PDF', href: '/reporte' },
     { icon: 'speedometer-outline', label: 'Panel del supervisor', value: 'Web', href: '/panel' },
-  ] as const;
+  ];
 
   return (
     <Screen>
@@ -37,9 +40,9 @@ export default function Mas() {
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={[T.h3, { fontSize: 15 }]}>{session?.name ?? 'Sin sesión'}</Text>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>
-              {session?.role === 'admin'
-                ? 'd4r005@gmail.com · Administración'
-                : `Empleado ${session?.employeeNo} · ${session?.shift}`}
+              {session
+                ? `${session.email ?? `Empleado ${session.employeeNo}`} · ${session.role === 'admin' ? 'Administración' : session.shift}`
+                : 'Sin sesión'}
             </Text>
           </View>
           <Chip label={session?.role ?? 'guardia'} tone="primary" />

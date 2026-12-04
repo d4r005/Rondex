@@ -35,7 +35,14 @@ export default function Turno() {
             {session?.shift ?? 'Sin turno'} · {site.code}
           </Text>
         </View>
-        <IconBtn icon="notifications-outline" badge={openIncidents} onPress={() => router.push('/incidente/i-01')} />
+        <IconBtn
+          icon="notifications-outline"
+          badge={openIncidents}
+          onPress={() => {
+            const newest = state.incidents.find((i) => i.status !== 'cerrado') ?? state.incidents[0];
+            router.push((newest ? `/incidente/${newest.id}` : '/incidente/nuevo') as never);
+          }}
+        />
         <View
           style={{
             width: 38, height: 38, borderRadius: 12, backgroundColor: C.surfaceAlt,
@@ -148,7 +155,12 @@ export default function Turno() {
 
       <SectionTitle>Turno de hoy</SectionTitle>
       <View style={{ flexDirection: 'row', gap: 9 }}>
-        <StatTile value="96%" label="Cumplimiento" tone="success" icon="checkmark-done" />
+        <StatTile
+          value={`${pct(done, total)}%`}
+          label="Cumplimiento"
+          tone={pct(done, total) >= 90 ? 'success' : done ? 'primary' : 'neutral'}
+          icon="checkmark-done"
+        />
         <StatTile value={String(openIncidents)} label="Incidentes" tone="warn" icon="warning" />
         <StatTile value={String(pending)} label="Sin enviar" tone={pending ? 'danger' : 'neutral'} icon="cloud-offline" />
       </View>

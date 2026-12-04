@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Btn, Card, Chip, Divider, Field, Header, Screen, SectionTitle } from '../../src/components/ui';
+import { Btn, Card, Chip, Divider, Empty, Field, Header, Screen, SectionTitle } from '../../src/components/ui';
 import { useApp } from '../../src/lib/store';
 import { ago, time } from '../../src/lib/format';
 import { LogKind } from '../../src/lib/types';
@@ -92,6 +92,11 @@ export default function Bitacora() {
       <SectionTitle>{`${entries.length} registros`}</SectionTitle>
 
       <View style={{ gap: 10 }}>
+        {!entries.length ? (
+          <Card>
+            <Empty icon="book-outline" text="Sin registros en la bitácora todavía." />
+          </Card>
+        ) : null}
         {entries.map((e) => {
           const meta = KIND_META[e.kind];
           return (

@@ -12,6 +12,7 @@ type NavItem = {
   href: string;
   icon: keyof typeof Ionicons.glyphMap;
   match: string[];
+  adminOnly?: boolean;
 };
 
 const GROUPS: { title: string; items: NavItem[] }[] = [
@@ -30,6 +31,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Incidentes', href: '/incidente/nuevo', icon: 'warning-outline', match: ['/incidente'] },
       { label: 'Reporte de turno', href: '/reporte', icon: 'document-text-outline', match: ['/reporte'] },
+      { label: 'Usuarios del sitio', href: '/admin/usuarios', icon: 'people-circle-outline', match: ['/admin'], adminOnly: true },
       { label: 'Cuenta y ajustes', href: '/mas', icon: 'settings-outline', match: ['/mas'] },
     ],
   },
@@ -78,7 +80,7 @@ export function DesktopSidebar() {
             <Text style={[T.tiny, { color: C.mutedSoft, paddingHorizontal: 12, marginBottom: 6 }]}>
               {group.title.toUpperCase()}
             </Text>
-            {group.items.map((item) => {
+            {group.items.filter((item) => !item.adminOnly || session?.role === 'admin').map((item) => {
               const active = isActive(item);
               return (
                 <Pressable

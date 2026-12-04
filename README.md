@@ -60,29 +60,41 @@ npx expo start --web    # vista rápida en navegador
 
 ### Acceso
 
-| Rol | Usuario en la app | Clave | Correo en Supabase Auth |
-|---|---|---|---|
-| Administrador | `d4r005@gmail.com` | la contraseña del dueño | `d4r005@gmail.com` |
-| Supervisor | empleado `0921` | 0921 | `empleado.0921@naf.mx` |
-| Guardia | empleado `1187` | 1187 | `empleado.1187@naf.mx` |
-| Guardia | empleado `2201` | 2201 | `empleado.2201@naf.mx` |
-
 El personal entra con **número de empleado + PIN**; la app lo traduce a
 `empleado.<número>@naf.mx` y valida contra **Supabase Auth**
-(`signInWithPassword`). El administrador entra con su correo real.
+(`signInWithPassword`). El administrador y el supervisor pueden entrar con su correo
+real.
 
-Sin red, o si el usuario todavía no existe en Auth, la app cae al hash local de
-`src/lib/auth.ts` y arranca en modo offline: captura normal y cola pendiente hasta
-que haya sesión del servidor. Las claves locales viven como **SHA-256**, nunca en
-texto plano, porque el repo es público:
+No hay contraseñas ni usuarios escritos en el código: la única fuente de cuentas es
+Supabase Auth y la única fuente de roles es `profiles`. Si un usuario no existe en la
+base, no puede entrar, y si `profiles.active = false` la app le cierra la sesión.
+
+La app abre en la pantalla de login y recuerda la sesión hasta cerrarla, así que un
+guardia ya autenticado sigue capturando sin señal. El rol decide la pantalla inicial:
+el administrador y el supervisor entran al panel de la planta, el guardia entra a su
+turno.
+
+### Usuarios del sitio (administrador)
+
+En **Usuarios del sitio** (menú lateral en PC, o *Más → Usuarios del sitio* en el
+teléfono) el administrador puede:
+
+- dar de alta a una persona con nombre, número de empleado, PIN y rol;
+- reiniciar el PIN de cualquiera;
+- desactivar y reactivar el acceso;
+- eliminar. Si la persona ya tiene rondas, escaneos o incidentes, la baja es una
+  desactivación: borrar el usuario rompería el historial y los reportes.
+
+Estas acciones las ejecuta la función `admin-usuarios` de Supabase, porque crear
+cuentas en Auth necesita la llave de servicio y esa llave nunca va en la app. Para
+tenerlo funcionando hay que desplegarla una vez:
 
 ```bash
-node -e "console.log(require('crypto').createHash('sha256').update('NUEVA_CLAVE').digest('hex'))"
+supabase functions deploy admin-usuarios
 ```
 
-La app abre en la pantalla de login y recuerda la sesión hasta cerrarla. El rol decide
-la pantalla inicial: el administrador y el supervisor entran al panel de la planta, el
-guardia entra a su turno. El rol de verdad lo manda `profiles.role` en Supabase.
+La función comprueba que quien la llama sea `admin` en `profiles`, y las políticas de
+`supabase/admin.sql` dejan que el administrador mantenga la tabla.
 
 Para capturas o pruebas se puede saltar el login:
 
@@ -152,7 +164,9 @@ app/
 src/
   lib/store.tsx         Estado, sesión y acciones
   lib/queue.ts          Cola offline
-  lib/seed.ts           Puntos, checklists y datos de la planta
+  lib/seed.ts           Catálogo de respaldo (12 puntos, sin datos de ejemplo)
+  lib/admin.ts          Altas y bajas de usuarios (función admin-usuarios)
+  app/admin/usuarios.tsx  Pantalla de usuarios del administrador
   components/PlantMap.tsx  Plano SVG con puntos y estados
 supabase/schema.sql
 supabase/usuarios.sql
@@ -209,10 +223,29 @@ y escribe la operación contra Supabase.
 - Sugerencia siguiente: QR firmado por servidor (token rotativo) para evitar códigos
   impresos clonados.
 
+## Reporte de turno en PDF
+
+El PDF se arma en el dispositivo (`expo-print`) con la ronda que está en pantalla:
+
+- puntos verificados, zona y método, con la **hora del servidor** (`scans.server_time`)
+  cuando el escaneo ya se sincronizó; si no, se marca con `*` que la hora es del equipo;
+- **distancia real al punto** cuando hay GPS y coordenadas del punto, o `sin GPS`;
+- incidentes del turno e hallazgos abiertos, leídos de la base;
+- evidencia fotográfica de los puntos que tienen foto.
+
+Las fotos se adjuntan cuando su `photo_url` es una URL de Storage. Mientras la
+evidencia viva solo en el teléfono, el PDF la incluye en ese dispositivo pero no en
+otro equipo: subirla a Storage sigue pendiente.
+
 ## Pendientes para producción
 
 - Push de incidentes críticos al supervisor (expo-notifications + trigger en Postgres).
+  Hoy el incidente entra a la base y se ve en el panel, pero nadie recibe aviso.
 - NFC nativo con `react-native-nfc-manager` (requiere build propio, no Expo Go).
 - Firma del guardia en el cierre de turno y exportación a Excel para el corporativo.
 - Subir la foto de evidencia a Storage: hoy viaja la ruta local del archivo en
   `photo_url`, que no sirve fuera del teléfono.
+- Coordenadas (`checkpoints.lat/lng`) y `radius_m` de los 12 puntos: sin ellas la app
+  no puede comprobar que el guardia estuvo en sitio; hoy la columna GPS dice
+  "sin coordenadas".
+- Desplegar la función `admin-usuarios` (ver *Usuarios del sitio*).

@@ -5,24 +5,51 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Btn, Ring } from '../src/components/ui';
 import { useApp } from '../src/lib/store';
+import { Fix, currentFix } from '../src/lib/geo';
+import { time } from '../src/lib/format';
 import { C, R, S, T } from '../src/theme';
 
 const TOTAL = 10;
 
+/**
+ * Botón SOS.
+ *
+ * Al terminar la cuenta regresiva se registra un evento real en
+ * `sos_events` (por la cola offline) con la ubicación del dispositivo. No se
+ * anuncia que el supervisor fue notificado: eso depende del push, que todavía
+ * no está conectado.
+ */
 export default function Sos() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { session, site } = useApp();
+  const { session, site, state, sendSos, pending } = useApp();
   const [left, setLeft] = useState(TOTAL);
   const [sent, setSent] = useState(false);
+  const [fix, setFix] = useState<Fix | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fired = useRef(false);
+
+  useEffect(() => {
+    currentFix().then((f) => setFix(f)).catch(() => setFix(null));
+  }, []);
+
+  const fire = () => {
+    if (fired.current) return;
+    fired.current = true;
+    sendSos({
+      lat: fix?.lat,
+      lng: fix?.lng,
+      location: fix ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}` : undefined,
+    });
+    setSent(true);
+  };
 
   useEffect(() => {
     timer.current = setInterval(() => {
       setLeft((v) => {
         if (v <= 1) {
           if (timer.current) clearInterval(timer.current);
-          setSent(true);
+          fire();
           return 0;
         }
         return v - 1;
@@ -31,12 +58,16 @@ export default function Sos() {
     return () => {
       if (timer.current) clearInterval(timer.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const cancel = () => {
     if (timer.current) clearInterval(timer.current);
     router.back();
   };
+
+  const lastScan = [...state.round.scans].sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))[0];
+  const lastPoint = lastScan ? state.checkpoints.find((c) => c.id === lastScan.checkpointId) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: sent ? '#1A0708' : '#12040A', paddingTop: insets.top + 12 }}>
@@ -70,29 +101,39 @@ export default function Sos() {
         <View style={{ alignItems: 'center', marginTop: 46 }}>
           <Ring progress={sent ? 1 : left / TOTAL} size={210} stroke={10} color={C.danger} track="#2A0D12">
             <Ionicons name={sent ? 'checkmark-circle' : 'hand-left'} size={38} color={C.danger} />
-            <Text style={{ color: C.text, fontSize: 46, fontWeight: '800', letterSpacing: -2, marginTop: 4 }}>
-              {sent ? 'ENVIADO' : left}
+            <Text style={{ color: C.text, fontSize: sent ? 26 : 46, fontWeight: '800', letterSpacing: -1, marginTop: 4 }}>
+              {sent ? 'REGISTRADA' : left}
             </Text>
             <Text style={{ color: C.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 }}>
-              {sent ? 'SUPERVISOR NOTIFICADO' : 'SEGUNDOS'}
+              {sent ? 'EVENTO SOS' : 'SEGUNDOS'}
             </Text>
           </Ring>
 
           <Text style={[T.h2, { marginTop: 28, textAlign: 'center' }]}>
-            {sent ? 'Alerta enviada a vigilancia' : 'Enviando alerta de auxilio'}
+            {sent ? 'Alerta registrada' : 'Enviando alerta de auxilio'}
           </Text>
           <Text style={{ color: C.muted, fontSize: 12.5, fontWeight: '600', textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
             {sent
-              ? 'Se compartió tu ubicación con el supervisor de turno y con la caseta principal.'
-              : 'Tu ubicación y el último punto verificado se envían al supervisor. Cancela si fue un error.'}
+              ? pending
+                ? 'El evento se guardó con tu ubicación y está en la cola: se sube al servidor en cuanto haya señal.'
+                : 'El evento se guardó con tu ubicación y ya está en el servidor.'
+              : 'Tu ubicación y el último punto verificado se registran en la alerta. Cancela si fue un error.'}
           </Text>
         </View>
 
         <View style={{ marginTop: 30, gap: 10 }}>
-          <InfoRow icon="person" label="Guardia" value={`${session?.name ?? 'Miguel Ángel Ruiz'} · ${session?.employeeNo ?? '1187'}`} />
+          <InfoRow icon="person" label="Guardia" value={session ? `${session.name} · ${session.employeeNo}` : 'Sin sesión'} />
           <InfoRow icon="business" label="Sitio" value={`${site.name} · ${site.code}`} />
-          <InfoRow icon="location" label="Ubicación" value="Patio de maniobras · 19.48, -99.21" />
-          <InfoRow icon="shield-checkmark" label="Último punto" value="CP-08 Subestación eléctrica · 09:46" />
+          <InfoRow
+            icon="location"
+            label="Ubicación"
+            value={fix ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)} ±${fix.accuracy} m` : 'Sin GPS disponible'}
+          />
+          <InfoRow
+            icon="shield-checkmark"
+            label="Último punto"
+            value={lastScan ? `${lastPoint?.code ?? lastScan.checkpointId} ${lastPoint?.name ?? ''} · ${time(lastScan.scannedAt)}` : 'Sin verificaciones en esta ronda'}
+          />
         </View>
 
         <View style={{ marginTop: 'auto', paddingBottom: insets.bottom + 20, gap: 9 }}>
@@ -102,7 +143,7 @@ export default function Sos() {
             <>
               <Btn label="Cancelar alerta" icon="close-circle-outline" variant="ghost" onPress={cancel} />
               <Text style={{ color: C.mutedSoft, fontSize: 10.5, textAlign: 'center', fontWeight: '600' }}>
-                Si no cancelas, la alerta se envía automáticamente
+                Si no cancelas, la alerta se registra automáticamente
               </Text>
             </>
           )}

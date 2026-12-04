@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../../src/theme';
 import { useApp } from '../../src/lib/store';
-import { AUTOLOGIN } from '../../src/lib/config';
+import { AUTOLOGIN, AUTOLOGIN_PASS, AUTOLOGIN_USER } from '../../src/lib/config';
 import { useBreakpoint } from '../../src/lib/layout';
 
 export default function TabsLayout() {
@@ -18,8 +18,7 @@ export default function TabsLayout() {
   // Sin sesión: al login. Con EXPO_PUBLIC_AUTOLOGIN se entra solo (capturas).
   useEffect(() => {
     if (!ready || session) return;
-    if (AUTOLOGIN === 'admin') login('d4r005@gmail.com', process.env.EXPO_PUBLIC_ADMIN_PASS ?? '');
-    else if (AUTOLOGIN === 'guard') login('1187', '1187');
+    if (AUTOLOGIN && AUTOLOGIN_USER) login(AUTOLOGIN_USER, AUTOLOGIN_PASS);
     else router.replace('/login');
   }, [ready, session, login, router]);
 

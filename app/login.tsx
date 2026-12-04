@@ -45,9 +45,6 @@ export default function Login() {
       setError(res.error ?? 'No se pudo iniciar sesión');
       return;
     }
-    if (res.offline) {
-      setNotice('Entraste sin validar contra el servidor: la captura se guarda y se envía cuando haya sesión con red.');
-    }
     router.replace(HOME_BY_ROLE[res.role ?? 'guardia'] as never);
   };
 
@@ -163,7 +160,7 @@ export default function Login() {
             color={isBackendConfigured ? C.success : C.mutedSoft}
           />
           <Text style={{ color: C.mutedSoft, fontSize: 10.5, fontWeight: '700' }}>
-            {isBackendConfigured ? 'Validación con Supabase Auth' : 'Validación local cifrada (modo sin servidor)'}
+            {isBackendConfigured ? 'Validación con Supabase Auth' : 'Sin servidor configurado: no se puede iniciar sesión'}
           </Text>
         </View>
       </View>
@@ -177,8 +174,8 @@ export default function Login() {
         <Ionicons name="information-circle-outline" size={16} color={C.primary} style={{ marginTop: 1 }} />
         <Text style={{ flex: 1, color: C.muted, fontSize: 11.5, lineHeight: 17, fontWeight: '600' }}>
           {mode === 'admin'
-            ? 'El administrador ve el panel de la planta, los incidentes y los reportes de todos los turnos.'
-            : 'Modo demostración: empleado 1187, PIN 1187. El turno abre con los datos de la planta.'}
+            ? 'El administrador ve el panel de la planta, los incidentes y administra a los usuarios del sitio.'
+            : 'Entra con tu número de empleado y tu PIN. Los usuarios los da de alta el administrador.'}
         </Text>
       </View>
     </>

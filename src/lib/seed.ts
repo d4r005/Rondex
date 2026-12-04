@@ -1,6 +1,13 @@
-import { Checkpoint, Guard, Incident, KeyLoan, LogEntry, Round, Site, Visit, Finding } from './types';
+import { Checkpoint, Site } from './types';
 
-/** Catálogo local de respaldo: se usa sin red o mientras llega el de Supabase. */
+/**
+ * Catálogo local de respaldo: se usa sin red o mientras llega el de Supabase.
+ *
+ * Solo contiene el catálogo de la planta (los mismos 12 puntos que siembra
+ * `supabase/schema.sql`). No hay datos de operación de ejemplo: los paneles,
+ * la bitácora, la caseta y el reporte se llenan únicamente con lo que está en
+ * la base o con lo que captura el guardia en este dispositivo.
+ */
 export const SITE: Site = {
   id: 'site-planta-naf',
   name: 'Planta NAF',
@@ -8,25 +15,6 @@ export const SITE: Site = {
   timezone: 'America/Mexico_City',
   address: 'Parque Industrial · Nave 1',
 };
-
-export const GUARDS: Guard[] = [
-  {
-    id: 'g-1187',
-    name: 'Miguel Ángel Ruiz',
-    employeeNo: '1187',
-    role: 'guardia',
-    shift: 'Matutino 06:00 – 14:00',
-    initials: 'MR',
-  },
-  {
-    id: 'g-0921',
-    name: 'Laura Ontiveros',
-    employeeNo: '0921',
-    role: 'supervisor',
-    shift: 'Administrativo',
-    initials: 'LO',
-  },
-];
 
 export const CHECKPOINTS: Checkpoint[] = [
   {
@@ -134,89 +122,3 @@ export const CHECKPOINTS: Checkpoint[] = [
     ],
   },
 ];
-
-const iso = (d: Date) => d.toISOString();
-const minsAgo = (m: number) => iso(new Date(Date.now() - m * 60 * 1000));
-
-export function buildDemoState(): {
-  round: Round;
-  incidents: Incident[];
-  findings: Finding[];
-  log: LogEntry[];
-  visits: Visit[];
-  keys: KeyLoan[];
-} {
-  const guard = GUARDS[0];
-  const done = ['cp-01', 'cp-02', 'cp-03', 'cp-04', 'cp-05', 'cp-06', 'cp-07', 'cp-08'];
-
-  const scans = done.map((id, i) => ({
-    checkpointId: id,
-    scannedAt: minsAgo(46 - i * 5),
-    method: (CHECKPOINTS.find((c) => c.id === id)!.method),
-    gpsOk: true,
-    distanceM: 6 + i,
-    checklist: CHECKPOINTS.find((c) => c.id === id)!.checklist.reduce((acc, it) => ({ ...acc, [it.id]: true }), {} as Record<string, boolean>),
-    guardId: guard.id,
-    roundId: 'r-03',
-    note: id === 'cp-08' ? 'Precinto nuevo colocado, se reporta a mantenimiento.' : undefined,
-    photo: id === 'cp-03' || id === 'cp-08' ? 'demo' : undefined,
-  }));
-
-  const round: Round = {
-    id: 'r-03',
-    name: 'Ronda 3 · Matutina',
-    index: 3,
-    total: 6,
-    windowStart: minsAgo(55),
-    windowEnd: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-    status: 'en_curso',
-    checkpointIds: CHECKPOINTS.map((c) => c.id),
-    scans,
-  };
-
-  const incidents: Incident[] = [
-    {
-      id: 'i-01', folio: 'INC-2026-0142', category: 'Acceso no autorizado', severity: 'alta',
-      description: 'Persona sin gafete en patio de maniobras, dijo venir por recolección de scrap. Se le pidió retirarse y se avisó a vigilancia.',
-      checkpointId: 'cp-05', photo: 'demo', createdAt: minsAgo(120), status: 'en_proceso',
-      guardName: 'Miguel Ángel Ruiz', assignedTo: 'Seguridad patrimonial', synced: true,
-    },
-    {
-      id: 'i-02', folio: 'INC-2026-0141', category: 'Falla de infraestructura', severity: 'media',
-      description: 'Luminaria del andén 2 fundida, deja zona en penumbra.',
-      checkpointId: 'cp-04', createdAt: minsAgo(300), status: 'abierto',
-      guardName: 'Miguel Ángel Ruiz', assignedTo: 'Mantenimiento', synced: true,
-    },
-    {
-      id: 'i-03', folio: 'INC-2026-0140', category: 'Puerta o portón abierto', severity: 'baja',
-      description: 'Portón de muro norte sin candado al iniciar turno. Se colocó candado de repuesto.',
-      checkpointId: 'cp-12', createdAt: minsAgo(420), status: 'cerrado',
-      guardName: 'Laura Ontiveros', synced: true,
-    },
-  ];
-
-  const findings: Finding[] = [
-    { id: 'f-01', area: 'Andenes', description: 'Luminaria 14 fundida', responsible: 'Mantenimiento', dueAt: new Date(Date.now() + 86400000).toISOString(), status: 'abierto' },
-    { id: 'f-02', area: 'Servicios', description: 'Extintor CO₂ de subestación vence en 21 días', responsible: 'Seguridad e higiene', dueAt: new Date(Date.now() + 3 * 86400000).toISOString(), status: 'abierto' },
-    { id: 'f-03', area: 'Perímetro', description: 'Malla con corte de 40 cm en muro norte', responsible: 'Mantenimiento', dueAt: new Date(Date.now() + 2 * 86400000).toISOString(), status: 'abierto' },
-  ];
-
-  const log: LogEntry[] = [
-    { id: 'l-01', kind: 'novedad', text: 'Camión de scrap se retiró sin gafete, se negó acceso y se reportó a seguridad patrimonial.', author: 'Miguel Ángel Ruiz', createdAt: minsAgo(118), shift: 'Matutino', synced: true },
-    { id: 'l-02', kind: 'consigna', text: 'Recibí turno con portón norte sin candado. Coloqué candado de repuesto y dejé llave en caseta.', author: 'Miguel Ángel Ruiz', createdAt: minsAgo(430), shift: 'Matutino', synced: true },
-    { id: 'l-03', kind: 'entrega', text: 'Turno nocturno entregó sin incidentes mayores. Rondas 1 a 6 completas, 98% de cumplimiento.', author: 'Ramiro Castañeda', createdAt: minsAgo(480), shift: 'Nocturno', synced: true },
-  ];
-
-  const visits: Visit[] = [
-    { id: 'v-01', name: 'Jorge Salinas', company: 'Refacciones del Norte', plate: 'NL-4821-B', badge: 'V-104', host: 'Almacén', purpose: 'Entrega de refacciones', inAt: minsAgo(70), photo: 'demo' },
-    { id: 'v-02', name: 'Diana Treviño', company: 'Auditoría externa', plate: 'NL-9930-C', badge: 'V-105', host: 'Calidad', purpose: 'Auditoría ISO', inAt: minsAgo(150) },
-    { id: 'v-03', name: 'Ramiro Castañeda', company: 'NAF', plate: 'NAF-118', badge: 'G-2201', host: 'Vigilancia', purpose: 'Cambio de turno', inAt: minsAgo(480), outAt: minsAgo(10) },
-  ];
-
-  const keys: KeyLoan[] = [
-    { id: 'k-01', keyName: 'Almacén PT · puerta 3', holder: 'Miguel Ángel Ruiz', outAt: minsAgo(40) },
-    { id: 'k-02', keyName: 'Subestación', holder: 'Mantenimiento · Iván P.', outAt: minsAgo(210) },
-  ];
-
-  return { round, incidents, findings, log, visits, keys };
-}

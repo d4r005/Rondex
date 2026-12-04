@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -90,7 +90,7 @@ export default function Escanear() {
         </Text>
 
         <View style={{ position: 'absolute', top: 14, left: 14 }}>
-          <Chip label="SIN SEÑAL: SE GUARDA LOCAL" tone="warn" icon="cloud-offline" />
+          <Chip label="SE GUARDA EN EL EQUIPO SI NO HAY SEÑAL" tone="warn" icon="cloud-offline" />
         </View>
       </View>
 
@@ -109,11 +109,9 @@ export default function Escanear() {
           </View>
         ) : null}
         <Btn label="Validar código" icon="checkmark-circle-outline" onPress={() => go(code)} small />
-        <Pressable onPress={() => go(nextPending.code)} style={{ alignItems: 'center', paddingVertical: 6 }}>
-          <Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>
-            Modo demostración: validar {nextPending.code} · {nextPending.name}
-          </Text>
-        </Pressable>
+        <Text style={{ color: C.mutedSoft, fontSize: 10.5, fontWeight: '600', textAlign: 'center' }}>
+          El código se valida contra los {checkpoints.length} puntos del catálogo. Sin código válido no se registra la verificación.
+        </Text>
       </View>
     </Screen>
   );
