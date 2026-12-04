@@ -29,12 +29,17 @@ export default function Reporte() {
   const openIncidents = shiftIncidents.filter((i) => i.status !== 'cerrado');
   const withPhoto = round.scans.filter((s) => s.photo && s.photo !== 'demo');
 
+  // El guardia reporta sus rondas; el supervisor y el administrador ven todas.
+  const ownRounds = session?.role === 'guardia'
+    ? state.dayRounds.filter((r) => r.guardId === session.id)
+    : state.dayRounds;
+
   const html = () =>
     buildShiftReportHtml({
       site: { name: site.name, code: site.code },
       guard: session ? { name: session.name, employeeNo: session.employeeNo } : null,
       routeName: round.name.split(' · ')[0],
-      rounds: state.dayRounds.map((r) => ({ id: r.id, windowStart: r.windowStart, windowEnd: r.windowEnd })),
+      rounds: ownRounds.map((r) => ({ id: r.id, windowStart: r.windowStart, windowEnd: r.windowEnd })),
       currentRound: { id: '', windowStart: round.windowStart, windowEnd: round.windowEnd },
       checkpoints,
       scans: state.dayScans.length ? state.dayScans : round.scans,
