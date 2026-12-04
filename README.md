@@ -1,0 +1,130 @@
+# Rondex
+
+App Android de recorridos de seguridad para una planta industrial.
+*Cada ronda bajo control.*
+
+Verifica que el guardia realmente pasó por cada punto, captura evidencia y entrega
+el reporte del turno listo para el jefe de planta.
+
+## Qué incluye
+
+| Módulo | Estado |
+|---|---|
+| Verificación de puntos por QR / NFC / GPS con sello de hora del servidor | ✅ |
+| Modo offline con cola local y sincronización automática | ✅ |
+| Checklist por punto (críticos marcados) y foto obligatoria donde aplica | ✅ |
+| Detección de escaneo fuera de sitio (alerta automática al supervisor) | ✅ |
+| Incidentes con foto, severidad y seguimiento hasta cierre | ✅ |
+| Bitácora: novedades, consignas y entrega de turno | ✅ |
+| Caseta: visitantes, placas, gafetes y control de llaves | ✅ |
+| Botón SOS con cuenta regresiva de 10 s y ubicación | ✅ |
+| Reporte de turno en PDF con evidencia | ✅ |
+| Panel del supervisor con mapa de la planta y cumplimiento por guardia | ✅ |
+
+## Capturas
+
+Render de la app corriendo a tamaño de teléfono (build web del mismo código React Native).
+
+| Turno | Ronda con plano | Verificación de punto |
+|---|---|---|
+| ![Turno](docs/capturas/02-turno.png) | ![Ronda](docs/capturas/03-ronda.png) | ![Punto](docs/capturas/04-punto.png) |
+
+| Escaneo QR | Incidente | Seguimiento |
+|---|---|---|
+| ![Escanear](docs/capturas/05-escanear.png) | ![Incidente](docs/capturas/06-incidente-nuevo.png) | ![Detalle](docs/capturas/07-incidente-detalle.png) |
+
+| SOS | Bitácora | Caseta |
+|---|---|---|
+| ![SOS](docs/capturas/08-sos.png) | ![Bitácora](docs/capturas/09-bitacora.png) | ![Caseta](docs/capturas/10-caseta.png) |
+
+| Reporte de turno | Panel supervisor | Login |
+|---|---|---|
+| ![Reporte](docs/capturas/11-reporte.png) | ![Panel](docs/capturas/12-panel.png) | ![Login](docs/capturas/01-login.png) |
+
+## Stack
+
+- Expo SDK 58 / React Native 0.88 / TypeScript
+- expo-router (rutas por archivo)
+- react-native-svg para el plano de la planta y los anillos de avance
+- Supabase (Postgres + RLS + Storage) opcional
+- AsyncStorage para estado y cola offline
+
+## Correr la app
+
+```bash
+npm install
+npx expo start          # QR para Expo Go en el teléfono
+npx expo start --android
+npx expo start --web    # vista rápida en navegador
+```
+
+Credenciales de demostración: empleado **1187**, PIN **1187**.
+`DEMO_AUTOLOGIN` en `src/lib/config.ts` abre la sesión sola; ponlo en `false` para producción.
+
+## Generar el APK
+
+```bash
+npm i -g eas-cli
+eas login
+eas build -p android --profile preview
+```
+
+El perfil `preview` de `eas.json` genera un APK instalable (no AAB) con el paquete
+`com.naf.rondex`.
+
+## Conectar Supabase
+
+1. Crea el proyecto y ejecuta `supabase/schema.sql` en el SQL Editor.
+   Crea las tablas, políticas RLS, el seed de los 12 puntos de la planta y el trigger
+   antifraude.
+2. Copia `.env.example` a `.env` y llena:
+
+```
+EXPO_PUBLIC_SUPABASE_URL=https://tuproyecto.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=...
+```
+
+3. Sin esas variables la app funciona en **modo local**: todo se guarda en el
+   dispositivo y la cola queda pendiente. Con ellas, `src/lib/queue.ts` empuja cada
+   registro a Supabase al recuperar red.
+
+## Estructura
+
+```
+app/
+  (tabs)/index.tsx      Turno: ronda en curso, siguiente punto, acciones rápidas
+  (tabs)/ronda.tsx      Ruta completa con plano de la planta
+  (tabs)/bitacora.tsx   Libro de novedades y entrega de turno
+  (tabs)/caseta.tsx     Visitantes, placas y llaves
+  (tabs)/mas.tsx        Cuenta, estado del dispositivo, sincronización
+  punto/[id].tsx        Verificación: checklist, foto, GPS, nota
+  escanear.tsx          Cámara QR + validación manual
+  incidente/nuevo.tsx   Reporte de incidente
+  incidente/[id].tsx    Seguimiento del incidente
+  sos.tsx               Alerta de auxilio
+  reporte.tsx           Reporte de turno y PDF
+  panel.tsx             Vista supervisor
+src/
+  lib/store.tsx         Estado, sesión y acciones
+  lib/queue.ts          Cola offline
+  lib/seed.ts           Puntos, checklists y datos de la planta
+  components/PlantMap.tsx  Plano SVG con puntos y estados
+supabase/schema.sql
+```
+
+## Antifraude
+
+- La hora que cuenta es la del servidor (`scans.server_time`), no la del teléfono.
+- Cada verificación guarda distancia al punto y precisión del GPS.
+- Si la distancia supera el doble del radio permitido, el trigger crea un incidente
+  de severidad alta automáticamente.
+- Los puntos con `requires_photo` no dejan registrar sin evidencia.
+- Sugerencia siguiente: QR firmado por servidor (token rotativo) para evitar códigos
+  impresos clonados.
+
+## Pendientes para producción
+
+- Autenticación real contra Supabase Auth (hoy el PIN se valida en el dispositivo).
+- Push de incidentes críticos al supervisor (expo-notifications + trigger en Postgres).
+- NFC nativo con `react-native-nfc-manager` (requiere build propio, no Expo Go).
+- Firma del guardia en el cierre de turno y exportación a Excel para el corporativo.
