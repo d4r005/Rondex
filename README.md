@@ -44,10 +44,13 @@ Render de la app corriendo a tamaño de teléfono (build web del mismo código R
 ## Reporte de turno (PDF)
 
 El reporte sigue el formato de inspección de instalaciones **NAF-GL-EHS-031**:
-matriz de puntos por hora de recorrido con buen/mal estado y observaciones, más
-incidentes, hallazgos, evidencia fotográfica y las firmas de vigilancia y del
-coordinador de EHS.
+matriz de los 15 puntos del formato por recorrido, con bloques separados de
+buen estado y mal estado, observaciones, más incidentes, hallazgos, evidencia
+fotográfica y las firmas de vigilancia y del coordinador de EHS.
 
+- La matriz son los 15 renglones del formato en sus 5 áreas (Perímetro, Oficinas
+  Generales, Laboratorio, Comedor y Planta), con una columna de Buen estado y otra
+  de Mal estado por cada uno de los 6 recorridos (04:00 a 24:00).
 - En la computadora el botón **Imprimir o guardar en PDF** abre el diálogo de
   impresión con el reporte ya formado (de ahí se imprime o se elige *Guardar como
   PDF*). El documento se arma en un iframe aparte: antes se imprimía la pantalla
@@ -106,7 +109,7 @@ teléfono) el administrador puede:
 
 En **Puntos de la ronda** se define qué revisa el guardia y en qué orden:
 
-- agregar un punto con código (`CP-13`), nombre, zona, método (QR, NFC o GPS),
+- agregar un punto con código (`CP-16`), nombre, zona, método (QR, NFC o GPS),
   riesgo, radio GPS, checklist y coordenadas opcionales;
 - editar cualquiera de sus datos;
 - subirlo o bajarlo en la ruta con las flechas: ese es el orden en que se recorre;
@@ -156,8 +159,12 @@ El perfil `preview` de `eas.json` genera un APK instalable (no AAB) con el paque
 
 ## Conectar Supabase
 
+Si el proyecto ya tenía los puntos anteriores de vigilancia, corre una vez
+`supabase/migracion-puntos-formato.sql`: borra esos puntos, deja la ruta en 6
+recorridos de 4 h y carga los 15 del formato.
+
 1. Crea el proyecto y ejecuta `supabase/schema.sql` en el SQL Editor.
-   Crea las tablas, políticas RLS, el seed de los 12 puntos de la planta y el trigger
+   Crea las tablas, políticas RLS, el seed de los 15 puntos del formato y el trigger
    antifraude.
 2. Copia `.env.example` a `.env` y llena:
 
@@ -183,7 +190,8 @@ dispositivo y la cola queda pendiente.
   Al vaciarla, `src/lib/ids.ts` traduce guardia, ronda y sitio a sus uuid y manda
   `client_id` para que un reintento no duplique el registro.
 - La ventana de la ronda se calcula con `frequency_min` de la ruta: con 120 min
-  salen 12 rondas de 2 h, y la ronda se crea sola en Supabase la primera vez que
+  salen 6 recorridos de 4 h (04:00, 08:00, 12:00, 16:00, 20:00 y 24:00), y la ronda
+  se crea sola en Supabase la primera vez que
   se envía un escaneo de esa ventana.
 
 ## Estructura
@@ -205,7 +213,7 @@ app/
 src/
   lib/store.tsx         Estado, sesión y acciones
   lib/queue.ts          Cola offline
-  lib/seed.ts           Catálogo de respaldo (12 puntos, sin datos de ejemplo)
+  lib/seed.ts           Catálogo de respaldo (15 puntos del formato)
   lib/admin.ts          Altas y bajas de usuarios (función admin-usuarios)
   app/admin/usuarios.tsx  Pantalla de usuarios del administrador
   components/PlantMap.tsx  Plano SVG con puntos y estados
@@ -250,7 +258,7 @@ npm run export && npx serve dist
 
 Proyecto `ucncwndczujthcooamxl` (`https://ucncwndczujthcooamxl.supabase.co`).
 La llave `sb_publishable_…` va en el cliente. Ya están ejecutados en el SQL Editor
-`supabase/schema.sql` (tablas, RLS y seed de los 12 puntos) y `supabase/usuarios.sql`
+`supabase/schema.sql` (tablas, RLS y seed de los 15 puntos) y `supabase/usuarios.sql`
 (Laura y los dos guardias en Auth + `profiles`), así que la app lee el catálogo real
 y escribe la operación contra Supabase.
 
@@ -286,7 +294,7 @@ otro equipo: subirla a Storage sigue pendiente.
 - Firma del guardia en el cierre de turno y exportación a Excel para el corporativo.
 - Subir la foto de evidencia a Storage: hoy viaja la ruta local del archivo en
   `photo_url`, que no sirve fuera del teléfono.
-- Coordenadas (`checkpoints.lat/lng`) y `radius_m` de los 12 puntos: sin ellas la app
+- Coordenadas (`checkpoints.lat/lng`) y `radius_m` de los 15 puntos: sin ellas la app
   no puede comprobar que el guardia estuvo en sitio; hoy la columna GPS dice
   "sin coordenadas".
 - `routes.random_offset` está en la base pero la app todavía no lo usa: las ventanas de

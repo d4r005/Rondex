@@ -407,7 +407,8 @@ const minutesOf = (time: string) => {
 
 /**
  * Ventana de la ronda que toca ahora, calculada con la frecuencia de la ruta.
- * Con frecuencia de 120 min y ventana 00:00–23:59 salen 12 rondas de 2 h.
+ * Con frecuencia de 240 min y ventana 04:00–24:00 salen los 6 recorridos del
+ * formato NAF-GL-EHS-031: 04:00, 08:00, 12:00, 16:00, 20:00 y 24:00.
  */
 export function roundWindow(
   route: Pick<RemoteRoute, 'windowStart' | 'windowEnd' | 'frequencyMin'>,
@@ -416,17 +417,22 @@ export function roundWindow(
   const freq = Math.max(15, route.frequencyMin || 120);
   const from = minutesOf(route.windowStart);
   const to = minutesOf(route.windowEnd);
-  const span = Math.max(freq, to - from + 1);
-  const total = Math.max(1, Math.round(span / freq));
+  // '24:00' cierra el día: el recorrido que arranca a medianoche cuenta como 24:00.
+  const last = to >= 1440 && from > 0 ? 1440 : to - 1;
+  const total = Math.max(1, Math.floor(Math.max(0, last - from) / freq) + 1);
 
-  const dayStart = new Date(now);
-  dayStart.setHours(0, 0, 0, 0);
+  // Ancla en la hora del primer recorrido. Antes de esa hora seguimos en la hoja
+  // del día anterior, cuyo último recorrido es el de 24:00.
+  const anchor = new Date(now);
+  anchor.setHours(0, 0, 0, 0);
+  anchor.setMinutes(from);
+  if (now.getTime() < anchor.getTime()) anchor.setDate(anchor.getDate() - 1);
 
-  const minsNow = now.getHours() * 60 + now.getMinutes();
-  const raw = Math.floor((minsNow - from) / freq);
+  const minsNow = (now.getTime() - anchor.getTime()) / 60_000;
+  const raw = Math.floor(minsNow / freq);
   const slot = Math.min(Math.max(raw, 0), total - 1);
 
-  const start = new Date(dayStart.getTime() + (from + slot * freq) * 60_000);
+  const start = new Date(anchor.getTime() + slot * freq * 60_000);
   const end = new Date(start.getTime() + freq * 60_000);
 
   return { index: slot + 1, total, start: start.toISOString(), end: end.toISOString() };

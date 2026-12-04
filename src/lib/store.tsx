@@ -72,13 +72,18 @@ export function useApp() {
   return ctx;
 }
 
-/** Ventana de 2 h que corresponde a la hora actual, mientras llega la ruta del servidor. */
+/**
+ * Ventana de 4 h que corresponde a la hora actual, mientras llega la ruta del
+ * servidor: los 6 recorridos del formato NAF-GL-EHS-031 (04:00 a 24:00).
+ */
 function localWindow(now = new Date()) {
-  const slot = Math.floor(now.getHours() / 2);
-  const start = new Date(now);
-  start.setHours(slot * 2, 0, 0, 0);
-  const end = new Date(start.getTime() + 2 * 3600_000);
-  return { index: slot + 1, total: 12, start: start.toISOString(), end: end.toISOString() };
+  const anchor = new Date(now);
+  anchor.setHours(4, 0, 0, 0);
+  if (now.getTime() < anchor.getTime()) anchor.setDate(anchor.getDate() - 1);
+  const slot = Math.min(Math.max(Math.floor((now.getTime() - anchor.getTime()) / (4 * 3600_000)), 0), 5);
+  const start = new Date(anchor.getTime() + slot * 4 * 3600_000);
+  const end = new Date(start.getTime() + 4 * 3600_000);
+  return { index: slot + 1, total: 6, start: start.toISOString(), end: end.toISOString() };
 }
 
 function emptyRound(checkpointIds: string[], now = new Date()): Round {

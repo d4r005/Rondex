@@ -256,7 +256,11 @@ drop policy if exists write_keys on key_loans;
 create policy write_keys on key_loans for all to authenticated using (true) with check (true);
 
 -- ---------------------------------------------------------------------------
--- Seed: Planta NAF (12 puntos, ronda matutina)
+-- Seed: Planta NAF (los 15 puntos del formato NAF-GL-EHS-031)
+--
+-- Mismo catálogo que src/lib/seed.ts: las 5 áreas del documento y sus 15
+-- renglones, en el orden en que se recorren. Cada punto trae un criterio de
+-- inspección: si se cumple es Buen estado, si no, Mal estado.
 -- ---------------------------------------------------------------------------
 insert into sites (code, name) values ('PL-01', 'Planta NAF')
 on conflict (code) do nothing;
@@ -265,24 +269,27 @@ with s as (select id from sites where code = 'PL-01')
 insert into checkpoints (id, site_id, code, name, zone, method, risk, requires_photo, checklist, map_x, map_y, order_index)
 select v.id, s.id, v.code, v.name, v.zone, v.method, v.risk, v.photo, v.checklist::jsonb, v.x, v.y, v.idx
 from s, (values
-  ('cp-01','CP-01','Caseta de acceso vehicular','Acceso','qr',2,false,'[{"id":"c1","label":"Portón cerrado con candado","critical":true},{"id":"c2","label":"Pluma y barrera operando"},{"id":"c3","label":"Bitácora de caseta al día"}]',12,82,1),
-  ('cp-02','CP-02','Acceso peatonal y torniquete','Acceso','qr',1,false,'[{"id":"c1","label":"Torniquete sin obstrucciones"},{"id":"c2","label":"Lector de gafete encendido"}]',20,70,2),
-  ('cp-03','CP-03','Andén de carga 1','Andenes','nfc',2,true,'[{"id":"c1","label":"Puertas de andén cerradas","critical":true},{"id":"c2","label":"Niveladores sin daño"},{"id":"c3","label":"Sin tarimas obstruyendo ruta de evacuación"}]',38,88,3),
-  ('cp-04','CP-04','Andén de carga 2','Andenes','nfc',2,false,'[{"id":"c1","label":"Puertas de andén cerradas","critical":true},{"id":"c2","label":"Sellos de contenedor intactos"}]',58,88,4),
-  ('cp-05','CP-05','Patio de maniobras','Patio','gps',1,false,'[{"id":"c1","label":"Iluminación perimetral encendida"},{"id":"c2","label":"Sin vehículos en zona de maniobra"}]',47,74,5),
-  ('cp-06','CP-06','Almacén de producto terminado','Almacén','qr',3,true,'[{"id":"c1","label":"Puerta principal asegurada","critical":true},{"id":"c2","label":"Sin accesos forzados en cortinas"},{"id":"c3","label":"Extintores en su sitio"}]',40,52,6),
-  ('cp-07','CP-07','Cuarto de máquinas','Servicios','nfc',2,false,'[{"id":"c1","label":"Sin ruidos anormales en bomba"},{"id":"c2","label":"Puerta con candado","critical":true},{"id":"c3","label":"Sin fugas de agua"}]',66,52,7),
-  ('cp-08','CP-08','Subestación eléctrica','Servicios','nfc',3,true,'[{"id":"c1","label":"Puerta con candado y precinto","critical":true},{"id":"c2","label":"Sin olor a quemado ni zumbido"},{"id":"c3","label":"Extintor tipo CO₂ vigente","critical":true},{"id":"c4","label":"Sin humedad en muros"}]',78,40,8),
-  ('cp-09','CP-09','Tanque de gas LP','Servicios','qr',3,true,'[{"id":"c1","label":"Área despejada 3 m a la redonda","critical":true},{"id":"c2","label":"Válvula sin fuga ni olor"},{"id":"c3","label":"Señalización visible"}]',84,62,9),
-  ('cp-10','CP-10','Azotea y tinacos','Estructura','gps',2,false,'[{"id":"c1","label":"Puerta de azotea cerrada"},{"id":"c2","label":"Tinacos con tapa"},{"id":"c3","label":"Drenajes sin basura"}]',30,30,10),
-  ('cp-11','CP-11','Estacionamiento de personal','Exterior','gps',1,false,'[{"id":"c1","label":"Iluminación funcionando"},{"id":"c2","label":"Sin vehículos sospechosos"}]',18,44,11),
-  ('cp-12','CP-12','Perímetro muro norte','Perímetro','qr',2,false,'[{"id":"c1","label":"Malla sin cortes","critical":true},{"id":"c2","label":"Sin objetos abandonados junto al muro"}]',62,18,12)
+  ('cp-01','CP-01','Bardas / Malla ciclónica','Perímetro','gps',3,false,'[{"id":"c1","label":"Sin cortes, huecos ni daños en la malla","critical":true}]',62,10,1),
+  ('cp-02','CP-02','Iluminación Exterior','Perímetro','gps',2,false,'[{"id":"c1","label":"Luminarias encendidas y sin daño"}]',12,14,2),
+  ('cp-03','CP-03','Cuarto de Bomba','Perímetro','nfc',3,true,'[{"id":"c1","label":"Bomba sin fugas, ruidos ni alarmas","critical":true}]',80,30,3),
+  ('cp-04','CP-04','Andenes, gatas y calzas','Perímetro','qr',2,false,'[{"id":"c1","label":"Andenes, gatas y calzas en su sitio y sin daño"}]',50,90,4),
+  ('cp-05','CP-05','Cámaras de CCTV Exterior','Perímetro','gps',3,false,'[{"id":"c1","label":"Cámaras grabando, enfocadas y sin obstrucción","critical":true}]',30,12,5),
+  ('cp-06','CP-06','Puertas de emergencia','Perímetro','qr',3,true,'[{"id":"c1","label":"Cerradas, con herraje completo y sin obstrucción","critical":true}]',88,70,6),
+  ('cp-07','CP-07','Eq. Cómputo','Oficinas Generales','qr',1,false,'[{"id":"c1","label":"Equipos completos, encendidos y sin daño"}]',20,40,7),
+  ('cp-08','CP-08','Mobiliario','Oficinas Generales','qr',1,false,'[{"id":"c1","label":"Mobiliario completo, limpio y sin daño"}]',26,46,8),
+  ('cp-09','CP-09','Eq. Cómputo','Laboratorio','qr',2,false,'[{"id":"c1","label":"Equipos completos, encendidos y sin daño"}]',46,34,9),
+  ('cp-10','CP-10','Mobiliario','Laboratorio','qr',1,false,'[{"id":"c1","label":"Mobiliario completo, limpio y sin daño"}]',52,40,10),
+  ('cp-11','CP-11','Mesas','Comedor','qr',1,false,'[{"id":"c1","label":"Mesas limpias, fijas y sin daño"}]',70,62,11),
+  ('cp-12','CP-12','Refrigeradores','Comedor','qr',1,false,'[{"id":"c1","label":"Encendidos, limpios y sin fuga"}]',76,68,12),
+  ('cp-13','CP-13','Sillas','Comedor','qr',1,false,'[{"id":"c1","label":"Sillas completas y sin daño"}]',66,68,13),
+  ('cp-14','CP-14','Salidas de Emergencia Cerradas','Planta','qr',3,true,'[{"id":"c1","label":"Cerradas y con ruta de evacuación libre","critical":true}]',40,60,14),
+  ('cp-15','CP-15','Cortinas','Planta','qr',2,false,'[{"id":"c1","label":"Cortinas completas, cerradas y operando"}]',56,74,15)
 ) as v(id,code,name,zone,method,risk,photo,checklist,x,y,idx)
 on conflict (id) do nothing;
 
--- Rondas del día (6 ventanas de 2 h, arranca 00:00)
+-- Ruta del formato: 6 recorridos de 4 h, de 04:00 a 24:00
 insert into routes (site_id, name, window_start, window_end, frequency_min, random_offset)
-select s.id, 'Ronda general', '00:00', '23:59', 120, true
+select s.id, 'Ronda general', '04:00', '24:00', 240, false
 from sites s
 where s.code = 'PL-01'
   and not exists (

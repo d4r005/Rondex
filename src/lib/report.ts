@@ -36,9 +36,15 @@ export type ReportInput = {
 const isUuid = (value?: string) =>
   Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
 
-const label = (iso: string) => {
+const label = (iso: string) => time(iso);
+
+/**
+ * Encabezado del recorrido. El formato marca el último recorrido del día como
+ * 24:00, así que una ronda que arranca a medianoche se rotula 24:00 y no 00:00.
+ */
+const roundLabel = (iso: string, index: number) => {
   const hhmm = time(iso);
-  return hhmm === '24:00' ? '24:00' : hhmm;
+  return hhmm === '00:00' && index > 0 ? '24:00' : hhmm;
 };
 
 /** Escaneos de una ronda; los que aún no suben (id local) cuentan en la ronda actual. */
@@ -77,12 +83,12 @@ export function buildShiftReportHtml(input: ReportInput): string {
     .map(({ zone, points }) =>
       points
         .map((cp, i) => {
+          // Dos columnas por recorrido, como el formato: Buen estado y Mal estado.
           const cells = rounds
             .map((round) => {
               const scan = scansOf(round, input.currentRound, input.scans).find((s) => s.checkpointId === cp.id);
               const state = stateOf(scan);
-              if (state === 'none') return '<td class="c"></td>';
-              return `<td class="c ${state}">${state === 'ok' ? '✓' : '✗'}</td>`;
+              return `<td class="c ok">${state === 'ok' ? '✓' : ''}</td><td class="c bad">${state === 'bad' ? '✗' : ''}</td>`;
             })
             .join('');
 
@@ -102,7 +108,7 @@ export function buildShiftReportHtml(input: ReportInput): string {
     )
     .join('');
 
-  const headTimes = rounds.map((r) => `<th class="c time">${esc(label(r.windowStart))}</th>`).join('');
+  const headTimes = rounds.map((r, i) => `<th class="c time">${esc(roundLabel(r.windowStart, i))}</th>`).join('');
 
   const incidentRows = input.incidents.length
     ? input.incidents
@@ -195,19 +201,20 @@ export function buildShiftReportHtml(input: ReportInput): string {
     <thead>
       <tr>
         <th rowspan="2">Área de inspección<br>巡检区域</th>
-        <th rowspan="2">Punto / Descripción<br>检查点 / 描述</th>
-        <th colspan="${rounds.length}">Horario de recorrido / 巡检时间</th>
+        <th rowspan="2">Descripción<br>描述</th>
+        <th colspan="${rounds.length}">Buen estado / 良好</th>
+        <th colspan="${rounds.length}">Mal estado / 异常</th>
         <th rowspan="2">Observaciones<br>备注</th>
       </tr>
-      <tr>${headTimes}</tr>
+      <tr>${headTimes}${headTimes}</tr>
     </thead>
     <tbody>
-      ${matrixRows || `<tr><td colspan="${rounds.length + 3}" class="c muted">Sin puntos en la ruta.</td></tr>`}
+      ${matrixRows || `<tr><td colspan="${rounds.length * 2 + 3}" class="c muted">Sin puntos en la ruta.</td></tr>`}
     </tbody>
   </table>
   <div class="legend">
-    ✓ Buen estado / 良好 &nbsp;·&nbsp; ✗ Mal estado (algún punto del checklist sin cumplir) / 异常 &nbsp;·&nbsp;
-    celda vacía = punto no verificado en ese recorrido.
+    ✓ Buen estado / 良好 &nbsp;·&nbsp; ✗ Mal estado (el criterio del punto no se cumplió) / 异常 &nbsp;·&nbsp;
+    sin marca = punto no verificado en ese recorrido.
   </div>
 
   <h2>Incidentes del turno / 事件</h2>
