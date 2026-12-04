@@ -134,10 +134,10 @@ export async function fetchRoute(siteId: string): Promise<RemoteRoute | null> {
   if (!sb) return null;
   const { data, error } = await sb
     .from(TABLES.routes)
-    .select('id,name,window_start,window_end,frequency_min,created_at')
+    .select('id,name,window_start,window_end,frequency_min')
     .eq('site_id', siteId)
     .eq('active', true)
-    .order('created_at', { ascending: true })
+    .order('window_start', { ascending: true })
     .limit(1);
   if (error || !data?.length) return null;
   const row = data[0] as Row;

@@ -188,10 +188,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!isBackendConfigured) return;
     setRefreshing(true);
     try {
+      const sb = supabase();
+      // Sin sesión no se consulta nada: RLS responde 401 y solo hace ruido.
+      const session = await sb?.auth.getSession().catch(() => null);
+      if (sb && !session?.data.session) return;
+
       const remoteSite = await fetchSite();
       if (!remoteSite) return;
 
-      const sb = supabase();
       let profile: RemoteProfile | null = null;
       if (sb) {
         const { data: auth } = await sb.auth.getUser();
