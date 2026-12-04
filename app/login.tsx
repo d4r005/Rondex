@@ -30,11 +30,13 @@ export default function Login() {
   const [employeeNo, setEmployeeNo] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     setBusy(true);
     setError('');
+    setNotice('');
     const identifier = mode === 'admin' ? email : employeeNo;
     const secret = mode === 'admin' ? password : pin;
     const res = await login(identifier, secret);
@@ -42,6 +44,9 @@ export default function Login() {
     if (!res.ok) {
       setError(res.error ?? 'No se pudo iniciar sesión');
       return;
+    }
+    if (res.offline) {
+      setNotice('Entraste sin validar contra el servidor: la captura se guarda y se envía cuando haya sesión con red.');
     }
     router.replace(HOME_BY_ROLE[res.role ?? 'guardia'] as never);
   };
@@ -134,6 +139,13 @@ export default function Login() {
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             <Ionicons name="alert-circle" size={14} color={C.danger} />
             <Text style={{ color: C.danger, fontSize: 12, fontWeight: '700' }}>{error}</Text>
+          </View>
+        ) : null}
+
+        {notice ? (
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Ionicons name="cloud-offline-outline" size={14} color={C.warn} />
+            <Text style={{ color: C.warn, fontSize: 12, fontWeight: '700', flex: 1 }}>{notice}</Text>
           </View>
         ) : null}
 

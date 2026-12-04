@@ -40,8 +40,20 @@ export function supabase(): SupabaseClient | null {
   return client;
 }
 
+/** ¿Hay sesión de Supabase viva? Sin ella RLS no deja leer ni escribir nada. */
+export async function hasServerSession(): Promise<boolean> {
+  const sb = supabase();
+  if (!sb) return false;
+  const { data } = await sb.auth.getSession();
+  return Boolean(data.session);
+}
+
 export const TABLES = {
+  sites: 'sites',
+  profiles: 'profiles',
   checkpoints: 'checkpoints',
+  routes: 'routes',
+  routeCheckpoints: 'route_checkpoints',
   rounds: 'rounds',
   scans: 'scans',
   incidents: 'incidents',

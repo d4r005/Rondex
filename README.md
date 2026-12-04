@@ -60,14 +60,21 @@ npx expo start --web    # vista rápida en navegador
 
 ### Acceso
 
-| Rol | Usuario | Clave |
-|---|---|---|
-| Administrador | `d4r005@gmail.com` | la contraseña que definió el dueño (solo se guarda su hash) |
-| Supervisor | `laura.ontiveros@naf.mx` | 0921 |
-| Guardia | empleado `1187` | PIN 1187 |
+| Rol | Usuario en la app | Clave | Correo en Supabase Auth |
+|---|---|---|---|
+| Administrador | `d4r005@gmail.com` | la contraseña del dueño | `d4r005@gmail.com` |
+| Supervisor | empleado `0921` | 0921 | `empleado.0921@naf.mx` |
+| Guardia | empleado `1187` | 1187 | `empleado.1187@naf.mx` |
+| Guardia | empleado `2201` | 2201 | `empleado.2201@naf.mx` |
 
-Las credenciales viven en `src/lib/auth.ts` como **SHA-256**, nunca en texto plano,
-porque el repo es público. Para cambiar una clave:
+El personal entra con **número de empleado + PIN**; la app lo traduce a
+`empleado.<número>@naf.mx` y valida contra **Supabase Auth**
+(`signInWithPassword`). El administrador entra con su correo real.
+
+Sin red, o si el usuario todavía no existe en Auth, la app cae al hash local de
+`src/lib/auth.ts` y arranca en modo offline: captura normal y cola pendiente hasta
+que haya sesión del servidor. Las claves locales viven como **SHA-256**, nunca en
+texto plano, porque el repo es público:
 
 ```bash
 node -e "console.log(require('crypto').createHash('sha256').update('NUEVA_CLAVE').digest('hex'))"
@@ -75,10 +82,7 @@ node -e "console.log(require('crypto').createHash('sha256').update('NUEVA_CLAVE'
 
 La app abre en la pantalla de login y recuerda la sesión hasta cerrarla. El rol decide
 la pantalla inicial: el administrador y el supervisor entran al panel de la planta, el
-guardia entra a su turno.
-
-Con Supabase configurado, el correo se valida contra **Supabase Auth**
-(`signInWithPassword`) y el arreglo local solo resuelve el rol.
+guardia entra a su turno. El rol de verdad lo manda `profiles.role` en Supabase.
 
 Para capturas o pruebas se puede saltar el login:
 
@@ -109,9 +113,25 @@ EXPO_PUBLIC_SUPABASE_URL=https://tuproyecto.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=...
 ```
 
-3. Sin esas variables la app funciona en **modo local**: todo se guarda en el
-   dispositivo y la cola queda pendiente. Con ellas, `src/lib/queue.ts` empuja cada
-   registro a Supabase al recuperar red.
+3. Crea los usuarios del personal con `supabase/usuarios.sql` en el mismo SQL
+   Editor. Es idempotente y deja a Laura y a los dos guardias en Auth y en
+   `profiles` (la app necesita esa fila para el uuid de `scans.guard_id`).
+
+Sin esas variables la app funciona en **modo local**: todo se guarda en el
+dispositivo y la cola queda pendiente.
+
+### Qué se lee y qué se escribe
+
+- **Al arrancar y al iniciar sesión** la app trae de Supabase el sitio, los puntos,
+  la ruta y el perfil (`src/lib/remote.ts`). Si mañana editas un punto o agregas uno
+  en la base, aparece en la app al refrescar. Si no hay red, se queda el catálogo
+  guardado en el dispositivo y la pantalla *Más* muestra `local` en vez de `Supabase`.
+- **Al capturar** todo entra a la cola local (`src/lib/queue.ts`) con ids locales.
+  Al vaciarla, `src/lib/ids.ts` traduce guardia, ronda y sitio a sus uuid y manda
+  `client_id` para que un reintento no duplique el registro.
+- La ventana de la ronda se calcula con `frequency_min` de la ruta: con 120 min
+  salen 12 rondas de 2 h, y la ronda se crea sola en Supabase la primera vez que
+  se envía un escaneo de esa ventana.
 
 ## Estructura
 
@@ -135,6 +155,7 @@ src/
   lib/seed.ts           Puntos, checklists y datos de la planta
   components/PlantMap.tsx  Plano SVG con puntos y estados
 supabase/schema.sql
+supabase/usuarios.sql
 ```
 
 ## Sitio de PC (web)
@@ -173,10 +194,10 @@ npm run export && npx serve dist
 ### Supabase del sitio de PC
 
 Proyecto `ucncwndczujthcooamxl` (`https://ucncwndczujthcooamxl.supabase.co`).
-La llave `sb_publishable_…` va en el cliente; el esquema de `supabase/schema.sql`
-todavía debe ejecutarse en el SQL Editor para que las tablas existan. Mientras no
-haya tablas ni usuarios, la app abre en **modo local** con los datos de la planta
-y la cola de sincronización pendiente.
+La llave `sb_publishable_…` va en el cliente. El esquema (`supabase/schema.sql`:
+tablas, RLS y seed de los 12 puntos) ya está ejecutado; falta correr
+`supabase/usuarios.sql` para dar de alta a Laura y a los guardias en Auth. Con eso,
+el sitio de PC lee el catálogo real y escribe la operación contra Supabase.
 
 ## Antifraude
 
@@ -190,7 +211,8 @@ y la cola de sincronización pendiente.
 
 ## Pendientes para producción
 
-- Autenticación real contra Supabase Auth (hoy el PIN se valida en el dispositivo).
 - Push de incidentes críticos al supervisor (expo-notifications + trigger en Postgres).
 - NFC nativo con `react-native-nfc-manager` (requiere build propio, no Expo Go).
 - Firma del guardia en el cierre de turno y exportación a Excel para el corporativo.
+- Subir la foto de evidencia a Storage: hoy viaja la ruta local del archivo en
+  `photo_url`, que no sirve fuera del teléfono.

@@ -10,7 +10,7 @@ import { C, R, S, T } from '../../src/theme';
 
 export default function Mas() {
   const router = useRouter();
-  const { session, logout, state, pending, sync, site } = useApp();
+  const { session, logout, state, pending, sync, site, checkpoints, source, refreshing, refresh } = useApp();
   const openIncidents = state.incidents.filter((i) => i.status !== 'cerrado').length;
 
   const items = [
@@ -91,10 +91,22 @@ export default function Mas() {
           value={pending ? `${pending} pendientes` : 'Vacía'}
           ok={pending === 0}
         />
+        <StatusRow
+          icon="albums-outline"
+          label="Catálogo"
+          value={source === 'supabase' ? `${checkpoints.length} puntos · Supabase` : `${checkpoints.length} puntos · local`}
+          ok={source === 'supabase'}
+        />
       </Card>
 
-      <View style={{ marginTop: S.md }}>
+      <View style={{ marginTop: S.md, gap: 9 }}>
         <Btn label="Sincronizar ahora" icon="sync-outline" variant="subtle" onPress={() => sync()} />
+        <Btn
+          label={refreshing ? 'Trayendo catálogo…' : 'Traer catálogo del servidor'}
+          icon="refresh-outline"
+          variant="ghost"
+          onPress={() => { refresh(); }}
+        />
       </View>
 
       <View style={{ marginTop: S.lg }}>

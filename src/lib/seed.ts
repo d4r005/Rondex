@@ -1,6 +1,7 @@
-import { Checkpoint, Guard, Incident, KeyLoan, LogEntry, Round, Visit, Finding } from './types';
+import { Checkpoint, Guard, Incident, KeyLoan, LogEntry, Round, Site, Visit, Finding } from './types';
 
-export const SITE = {
+/** Catálogo local de respaldo: se usa sin red o mientras llega el de Supabase. */
+export const SITE: Site = {
   id: 'site-planta-naf',
   name: 'Planta NAF',
   code: 'PL-01',

@@ -1,5 +1,28 @@
 export type Role = 'guardia' | 'supervisor' | 'admin';
 
+/** Sitio (planta) tal como vive en `sites`. */
+export type Site = {
+  id: string;
+  code: string;
+  name: string;
+  timezone: string;
+  address?: string;
+};
+
+/** Referencia local a la ronda en curso, para mapearla a su uuid al enviar. */
+export type RoundRef = {
+  localId: string;
+  index: number;
+  windowStart: string;
+  windowEnd: string;
+};
+
+/** Referencia local al guardia, para mapearlo a su uuid al enviar. */
+export type GuardRef = {
+  localId: string;
+  employeeNo?: string;
+};
+
 export type Guard = {
   id: string;
   name: string;
