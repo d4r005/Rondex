@@ -205,6 +205,14 @@ alter table visits           enable row level security;
 alter table key_loans        enable row level security;
 alter table sos_events       enable row level security;
 
+-- Permisos de tabla: RLS decide que filas ve cada quien, pero el rol necesita
+-- el grant para llegar a la tabla.
+grant usage on schema public to anon, authenticated;
+grant select on all tables in schema public to authenticated;
+grant insert, update, delete on all tables in schema public to authenticated;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated;
+
 create or replace function rondex_role() returns text
 language sql stable as $$
   select coalesce((select role from profiles where id = auth.uid()), 'guardia');
